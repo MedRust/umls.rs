@@ -43,7 +43,7 @@ pub enum Error {
 /// ```
 #[derive(Debug, Clone)]
 pub struct Config<T> {
-    cui: Cui,
+    cui: Option<Cui>,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
@@ -92,7 +92,7 @@ impl<T> Config<T> {
 impl Config<types::Concept> {
     /// Returns a reference of [`Cui`].
     pub fn cui(&self) -> &Cui {
-        &self.cui
+        self.cui.as_ref().unwrap()
     }
 
     /// Returns reference of source vocabularies.
@@ -141,12 +141,6 @@ impl<T> Builder<T> {
         }
     }
 
-    /// Sets the relationship concept.
-    pub fn cui(mut self, cui: Cui) -> Self {
-        self.cui = Some(cui);
-        self
-    }
-
     /// Sets the relationship labels where response relationship belongs to.
     pub fn labels(mut self, labels: Vec<DisplayName>) -> Self {
         self.labels = labels;
@@ -188,12 +182,35 @@ impl<T> Builder<T> {
         self.include_suppressible = true;
         self
     }
+}
+
+impl Builder<types::Concept> {
+    /// Sets the relationship concept.
+    pub fn cui(mut self, cui: Cui) -> Self {
+        self.cui = Some(cui);
+        self
+    }
+
+    /// Sets source vocabularies where relationships are belongs to.
+    pub fn source_vocabularies(mut self, source_vocabularies: Vec<DisplayName>) -> Self {
+        self.source_vocabularies = source_vocabularies;
+        self
+    }
+
+    /// Add source vocabulary where relationships are belongs to.
+    pub fn try_add_source_vocabulary(
+        mut self,
+        source_vocabulary: impl TryInto<DisplayName, Error = EmptyString>,
+    ) -> Result<Self, EmptyString> {
+        self.source_vocabularies.push(source_vocabulary.try_into()?);
+        Ok(self)
+    }
 
     /// Build [`Config`] object.
     ///
     /// # Errors
     /// - [`Error::MissingCui`]: When cui is not set.
-    pub fn build(self) -> Result<Config<T>, Error> {
+    pub fn build(self) -> Result<Config<types::Concept>, Error> {
         let cui = self.cui.ok_or(Error::MissingCui)?;
 
         let labels = self
@@ -218,7 +235,7 @@ impl<T> Builder<T> {
             .collect();
 
         Ok(Config {
-            cui,
+            cui: Some(cui),
             labels,
             additional_labels,
             include_obsolete: self.include_obsolete,
@@ -226,23 +243,6 @@ impl<T> Builder<T> {
             source_vocabularies,
             _marker: PhantomData,
         })
-    }
-}
-
-impl Builder<types::Concept> {
-    /// Sets source vocabularies where relationships are belongs to.
-    pub fn source_vocabularies(mut self, source_vocabularies: Vec<DisplayName>) -> Self {
-        self.source_vocabularies = source_vocabularies;
-        self
-    }
-
-    /// Add source vocabulary where relationships are belongs to.
-    pub fn try_add_source_vocabulary(
-        mut self,
-        source_vocabulary: impl TryInto<DisplayName, Error = EmptyString>,
-    ) -> Result<Self, EmptyString> {
-        self.source_vocabularies.push(source_vocabulary.try_into()?);
-        Ok(self)
     }
 }
 
