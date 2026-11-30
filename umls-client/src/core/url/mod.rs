@@ -1416,7 +1416,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let config = config::Config::builder("some_api_key").build()?;
         let cui: cui::Cui = "C0010200".parse()?;
-        let relation_config = relation::config::Config::builder(cui).build();
+        let relation_config = relation::config::Config::builder().cui(cui).build()?;
 
         let uri = Relation::<types::Concept, _>::new(&config, &relation_config).url();
         assert_eq!(uri.scheme(), "https");
@@ -1436,37 +1436,44 @@ mod tests {
     fn construct_concept_relation_url() -> Result<(), Box<dyn std::error::Error>> {
         let relation_config = [
             (
-                relation::config::Config::builder("C0010200".parse()?).build(),
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
+                    .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
-                relation::config::Config::builder("C0010200".parse()?)
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
                     .try_add_label("CHD")?
-                    .build(),
+                    .build()?,
                 "includeRelationLabels=CHD&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
-                relation::config::Config::builder("C0010200".parse()?)
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
                     .include_obsolete()
-                    .build(),
+                    .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=true&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
-                relation::config::Config::builder("C0010200".parse()?)
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
                     .include_suppressible()
-                    .build(),
+                    .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=true&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
-                relation::config::Config::builder("C0010200".parse()?)
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
                     .try_add_additional_label("isa")?
-                    .build(),
+                    .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=isa&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
-                relation::config::Config::builder("C0010200".parse()?)
+                relation::config::Config::builder()
+                    .cui("C0010200".parse()?)
                     .try_add_source_vocabulary("Findings")?
-                    .build(),
+                    .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=Findings&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
         ];
@@ -1486,7 +1493,9 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?).build(),
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1494,9 +1503,10 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?)
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
                         .try_add_label("CHD")?
-                        .build(),
+                        .build()?,
                 ),
                 "includeRelationLabels=CHD&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1504,9 +1514,10 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?)
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
                         .include_obsolete()
-                        .build(),
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=true&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1514,9 +1525,10 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?)
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
                         .include_suppressible()
-                        .build(),
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=true&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1524,9 +1536,10 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?)
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
                         .try_add_additional_label("isa")?
-                        .build(),
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=isa&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1534,9 +1547,10 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?)
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
                         .try_add_source_vocabulary("Findings")?
-                        .build(),
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=Findings&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1544,7 +1558,9 @@ mod tests {
                 Batch::new(
                     200.try_into()?,
                     1.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?).build(),
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=200&pageNumber=1&apiKey=some_api_key",
             ),
@@ -1552,7 +1568,9 @@ mod tests {
                 Batch::new(
                     25.try_into()?,
                     30.try_into()?,
-                    relation::config::Config::builder("C0010200".parse()?).build(),
+                    relation::config::Config::builder()
+                        .cui("C0010200".parse()?)
+                        .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=30&apiKey=some_api_key",
             ),

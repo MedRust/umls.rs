@@ -5,6 +5,14 @@ use crate::{
     dto::display_name::{DisplayName, EmptyString},
 };
 
+/// Repesents [`Config`] construction errors.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    /// Repesents missing Cui in concept relations.
+    #[error("Mssing CUI")]
+    MissingCui,
+}
+
 /// A relationship configuration.
 ///
 /// The object is created using [`Builder`].
@@ -15,7 +23,7 @@ use crate::{
 /// use umls_client::core::cui::Cui;
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let cui: Cui = "C0010200".parse()?;
-/// let config = Config::builder(cui.clone()).build();
+/// let config = Config::builder().cui(cui.clone()).build()?;
 /// assert_eq!(config.cui(), &cui);
 /// assert!(config.labels().is_empty());
 /// assert!(config.additional_labels().is_empty());
@@ -36,19 +44,19 @@ pub struct Config {
 }
 
 impl Config {
-    /// Create and return a [`Builder`] object for given [`Cui`].
+    /// Create and return a [`Builder`] object.
     ///
     /// # Example
     /// ```
     /// use umls_client::relation::config::Config;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let cui = "C0010200".parse()?;
-    /// let config = Config::builder(cui).build();
+    /// let config = Config::builder().cui(cui).build()?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn builder(cui: Cui) -> Builder {
-        Builder::new(cui)
+    pub fn builder() -> Builder {
+        Default::default()
     }
 
     /// Returns a reference of [`Cui`].
@@ -90,13 +98,13 @@ impl Config {
 /// ```
 /// use umls_client::relation::config::Builder;
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// # let cui = "C0010200".parse()?;
-/// let builder = Builder::new(cui);
+/// let builder = Builder::new();
 /// # Ok(())
 /// # }
 /// ```
+#[derive(Debug, Clone, Default)]
 pub struct Builder {
-    cui: Cui,
+    cui: Option<Cui>,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
@@ -105,19 +113,18 @@ pub struct Builder {
 }
 
 impl Builder {
-    /// Create a new instance of [`Builder`] for given CUI.
+    /// Create a new instance of [`Builder`].
     ///
     /// The builder is created with empty relationship labels, additional relationship labels,
     /// source vocabularies and excluding the obsolete and is_suppressible concepts.
-    pub fn new(cui: Cui) -> Self {
-        Self {
-            cui,
-            labels: Vec::new(),
-            additional_labels: Vec::new(),
-            include_obsolete: false,
-            include_suppressible: false,
-            source_vocabularies: Vec::new(),
-        }
+    pub fn new() -> Self {
+        Default::default()
+    }
+
+    /// Sets the relationship concept.
+    pub fn cui(mut self, cui: Cui) -> Self {
+        self.cui = Some(cui);
+        self
     }
 
     /// Sets the relationship labels where response relationship belongs to.
@@ -178,7 +185,12 @@ impl Builder {
     }
 
     /// Build [`Config`] object.
-    pub fn build(self) -> Config {
+    ///
+    /// # Errors
+    /// - [`Error::MissingCui`]: When cui is not set.
+    pub fn build(self) -> Result<Config, Error> {
+        let cui = self.cui.ok_or(Error::MissingCui)?;
+
         let labels = self
             .labels
             .into_iter()
@@ -200,14 +212,14 @@ impl Builder {
             .into_iter()
             .collect();
 
-        Config {
-            cui: self.cui,
+        Ok(Config {
+            cui,
             labels,
             additional_labels,
             include_obsolete: self.include_obsolete,
             include_suppressible: self.include_suppressible,
             source_vocabularies,
-        }
+        })
     }
 }
 
@@ -220,7 +232,7 @@ mod tests {
     fn build_default_configuration() -> Result<(), Box<dyn std::error::Error>> {
         let cui = "C0010200".parse()?;
 
-        let config = Config::builder(cui).build();
+        let config = Config::builder().cui(cui).build()?;
 
         assert_eq!(config.cui().as_str(), "C0010200");
         assert!(config.labels().is_empty());
@@ -236,7 +248,8 @@ mod tests {
     fn build_configuration() -> Result<(), Box<dyn std::error::Error>> {
         let cui = "C0010200".parse()?;
 
-        let config = Config::builder(cui)
+        let config = Config::builder()
+            .cui(cui)
             .try_add_label("CHD")?
             .try_add_label("CHD")?
             .try_add_additional_label("isa")?
@@ -245,7 +258,7 @@ mod tests {
             .try_add_source_vocabulary("Disease or Syndrome")?
             .include_suppressible()
             .include_obsolete()
-            .build();
+            .build()?;
 
         assert_eq!(config.cui().as_str(), "C0010200");
 

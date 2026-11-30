@@ -34,7 +34,7 @@ async fn fetch_concept_relation_first_page() -> Result<(), Box<dyn std::error::E
     let client = umls_http::reqwest::Client::default();
 
     let cui = "C0010200".parse()?;
-    let config = Config::builder(cui).build();
+    let config = Config::builder().cui(cui).build()?;
 
     let response = Relation::new(config)
         .with_client(client)
@@ -89,7 +89,7 @@ async fn fetch_concept_relation_batch_pages() -> Result<(), Box<dyn std::error::
     let client = umls_http::reqwest::Client::default();
 
     let cui = "C0010200".parse()?;
-    let config = Config::builder(cui).build();
+    let config = Config::builder().cui(cui).build()?;
     let batch = Batch::new(25.try_into()?, 1.try_into()?, config);
 
     Relation::new(batch)
@@ -131,7 +131,7 @@ async fn fetch_concept_relation_using_url() -> Result<(), Box<dyn std::error::Er
     let cui = "C0010200".parse()?;
 
     let client = umls_http::reqwest::Client::default();
-    let config = relation::config::Config::builder(cui).build();
+    let config = relation::config::Config::builder().cui(cui).build()?;
 
     Relation::new(config)
         .with_client(client)
