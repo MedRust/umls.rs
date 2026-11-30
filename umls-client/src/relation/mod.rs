@@ -101,7 +101,7 @@ impl<V> Relation<WithoutClient, V> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, config::Config> {
+impl Relation<Client, config::Config<config::types::Concept>> {
     /// Fetch concept relationships.
     pub async fn fetch(
         self,
@@ -121,7 +121,7 @@ impl Relation<Client, config::Config> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, Batch<config::Config>> {
+impl Relation<Client, Batch<config::Config<config::types::Concept>>> {
     /// Fetch concept relationships for configuration.
     ///
     /// The function fetches the concept realtionship for specified page size and page number. The function
@@ -170,12 +170,19 @@ impl Relation<Client, url::Url> {
 }
 
 #[cfg(feature = "reqwest")]
-impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Config>>> {
+impl
+    crate::search::Page<
+        Content<RelationDto>,
+        Relation<Client, Batch<config::Config<config::types::Concept>>>,
+    >
+{
     /// Validate and return a prepared [`Relation`] client to fetch next page.
     ///
     /// The function may return [`BatchError::Overflow`] if there is not next page or the page
     /// number value is more then the [`u64::MAX`].
-    pub fn next(mut self) -> Result<Relation<Client, Batch<config::Config>>, BatchError> {
+    pub fn next(
+        mut self,
+    ) -> Result<Relation<Client, Batch<config::Config<config::types::Concept>>>, BatchError> {
         if !self.has_next() {
             return Err(BatchError::Overflow);
         }
@@ -189,7 +196,9 @@ impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Co
     ///
     /// The function may return [`BatchError::NoPreviousPage`] if there is not previous page or try
     /// to set page number less then 1.
-    pub fn previous(mut self) -> Result<Relation<Client, Batch<config::Config>>, BatchError> {
+    pub fn previous(
+        mut self,
+    ) -> Result<Relation<Client, Batch<config::Config<config::types::Concept>>>, BatchError> {
         if !self.has_previous() {
             return Err(BatchError::NoPreviousPage);
         }
