@@ -306,7 +306,7 @@ impl UmlsServer {
             Err(message) => return failure(message),
         };
 
-        let mut builder = relation::config::Config::builder().cui(cui);
+        let mut builder = relation::config::Config::builder().target(cui);
 
         if args.include_obsolete {
             builder = builder.include_obsolete();

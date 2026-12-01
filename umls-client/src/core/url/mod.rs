@@ -434,7 +434,7 @@ impl<'a> Relation<'a, types::Concept, Cui> {
 }
 
 #[cfg(feature = "reqwest")]
-impl<'a> Relation<'a, types::Concept, &relation::config::Config<relation::config::types::Concept>> {
+impl<'a> Relation<'a, types::Concept, &relation::config::Config<Cui>> {
     /// Returns concept relations for relation configuration.
     pub fn url(&self) -> url::Url {
         let labels = self
@@ -467,7 +467,7 @@ impl<'a> Relation<'a, types::Concept, &relation::config::Config<relation::config
         let page_number = crate::search::core::DEFAULT_PAGE_NUMBER.to_string();
 
         let version = self.config().version().to_string();
-        let cui = self.value().cui().as_str();
+        let cui = self.value().target().as_str();
 
         let mut url = self.config().base_url().clone();
         url.path_segments_mut()
@@ -494,9 +494,7 @@ impl<'a> Relation<'a, types::Concept, &relation::config::Config<relation::config
 }
 
 #[cfg(feature = "reqwest")]
-impl<'a>
-    Relation<'a, types::Concept, &Batch<relation::config::Config<relation::config::types::Concept>>>
-{
+impl<'a> Relation<'a, types::Concept, &Batch<relation::config::Config<Cui>>> {
     /// Returns concept relations for configuration with batches.
     pub fn url(&self) -> url::Url {
         let labels = self
@@ -532,7 +530,7 @@ impl<'a>
         let page_number = self.value().number().to_string();
 
         let version = self.config().version().to_string();
-        let cui = self.value().value().cui().as_str();
+        let cui = self.value().value().target().as_str();
 
         let mut url = self.config().base_url().clone();
         url.path_segments_mut()
@@ -1418,7 +1416,7 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let config = config::Config::builder("some_api_key").build()?;
         let cui: cui::Cui = "C0010200".parse()?;
-        let relation_config = relation::config::Config::builder().cui(cui).build()?;
+        let relation_config = relation::config::Config::builder().target(cui).build()?;
 
         let uri = Relation::<types::Concept, _>::new(&config, &relation_config).url();
         assert_eq!(uri.scheme(), "https");
@@ -1439,41 +1437,41 @@ mod tests {
         let relation_config = [
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .try_add_label("CHD")?
                     .build()?,
                 "includeRelationLabels=CHD&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .include_obsolete()
                     .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=true&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .include_suppressible()
                     .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=true&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .try_add_additional_label("isa")?
                     .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=isa&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
             ),
             (
                 relation::config::Config::builder()
-                    .cui("C0010200".parse()?)
+                    .target("C0010200".parse()?)
                     .try_add_source_vocabulary("Findings")?
                     .build()?,
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=Findings&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
@@ -1496,7 +1494,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=1&apiKey=some_api_key",
@@ -1506,7 +1504,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .try_add_label("CHD")?
                         .build()?,
                 ),
@@ -1517,7 +1515,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .include_obsolete()
                         .build()?,
                 ),
@@ -1528,7 +1526,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .include_suppressible()
                         .build()?,
                 ),
@@ -1539,7 +1537,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .try_add_additional_label("isa")?
                         .build()?,
                 ),
@@ -1550,7 +1548,7 @@ mod tests {
                     25.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .try_add_source_vocabulary("Findings")?
                         .build()?,
                 ),
@@ -1561,7 +1559,7 @@ mod tests {
                     200.try_into()?,
                     1.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=200&pageNumber=1&apiKey=some_api_key",
@@ -1571,7 +1569,7 @@ mod tests {
                     25.try_into()?,
                     30.try_into()?,
                     relation::config::Config::builder()
-                        .cui("C0010200".parse()?)
+                        .target("C0010200".parse()?)
                         .build()?,
                 ),
                 "includeRelationLabels=&includeAdditionalRelationLabels=&sabs=&includeObsolete=false&includeSuppressible=false&pageSize=25&pageNumber=30&apiKey=some_api_key",

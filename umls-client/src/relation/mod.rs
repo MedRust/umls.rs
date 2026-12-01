@@ -6,6 +6,8 @@ use umls_http::WithoutClient;
 #[cfg(feature = "reqwest")]
 use umls_util::{Content, Page};
 
+#[cfg(feature = "reqwest")]
+use crate::core::cui::Cui;
 use crate::core::url::validator;
 
 use crate::dto::relation;
@@ -101,7 +103,7 @@ impl<V> Relation<WithoutClient, V> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, config::Config<config::types::Concept>> {
+impl Relation<Client, config::Config<Cui>> {
     /// Fetch concept relationships.
     pub async fn fetch(
         self,
@@ -121,7 +123,7 @@ impl Relation<Client, config::Config<config::types::Concept>> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, Batch<config::Config<config::types::Concept>>> {
+impl Relation<Client, Batch<config::Config<Cui>>> {
     /// Fetch concept relationships for configuration.
     ///
     /// The function fetches the concept realtionship for specified page size and page number. The function
@@ -170,19 +172,12 @@ impl Relation<Client, url::Url> {
 }
 
 #[cfg(feature = "reqwest")]
-impl
-    crate::search::Page<
-        Content<RelationDto>,
-        Relation<Client, Batch<config::Config<config::types::Concept>>>,
-    >
-{
+impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Config<Cui>>>> {
     /// Validate and return a prepared [`Relation`] client to fetch next page.
     ///
     /// The function may return [`BatchError::Overflow`] if there is not next page or the page
     /// number value is more then the [`u64::MAX`].
-    pub fn next(
-        mut self,
-    ) -> Result<Relation<Client, Batch<config::Config<config::types::Concept>>>, BatchError> {
+    pub fn next(mut self) -> Result<Relation<Client, Batch<config::Config<Cui>>>, BatchError> {
         if !self.has_next() {
             return Err(BatchError::Overflow);
         }
@@ -196,9 +191,7 @@ impl
     ///
     /// The function may return [`BatchError::NoPreviousPage`] if there is not previous page or try
     /// to set page number less then 1.
-    pub fn previous(
-        mut self,
-    ) -> Result<Relation<Client, Batch<config::Config<config::types::Concept>>>, BatchError> {
+    pub fn previous(mut self) -> Result<Relation<Client, Batch<config::Config<Cui>>>, BatchError> {
         if !self.has_previous() {
             return Err(BatchError::NoPreviousPage);
         }
