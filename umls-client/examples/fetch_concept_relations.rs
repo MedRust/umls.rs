@@ -3,7 +3,10 @@
 //! for more inforamtion
 mod common;
 use clap::Parser;
-use umls_client::relation::{Relation, config::Config};
+use umls_client::{
+    core::cui::Cui,
+    relation::{Relation, config::Config},
+};
 use umls_http::reqwest::Client;
 
 #[tokio::main]
@@ -12,7 +15,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let umls_config = common::config_from_args(args)?;
 
     let client = Client::default();
-    let cui = "C0010200".parse()?;
+    let cui = "C0010200".parse::<Cui>()?;
     let config = Config::builder().target(cui).build()?;
 
     let response = Relation::new(config)

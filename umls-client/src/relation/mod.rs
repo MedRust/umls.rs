@@ -20,6 +20,9 @@ use crate::dto::relation::SerializableRelation;
 use crate::types;
 
 #[cfg(feature = "reqwest")]
+use crate::dto::source::SourceConcept;
+
+#[cfg(feature = "reqwest")]
 use crate::dto::relation::RelationDto;
 
 #[cfg(feature = "reqwest")]
@@ -279,5 +282,30 @@ impl<M> std::fmt::Display for Relation<WithoutClient, M, url::Url> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let value = self.url_without_query_parameter();
         write!(f, "{}", value)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, config::Config<SourceConcept>> {
+    /// Fetch source-asserted relations for given configuration.
+    ///
+    /// # Errors
+    /// - [`Error::Client`]: Represent client error.
+    /// - [`Error::Validator`]: Url validation failure.
+    /// - [`Error::Dto`]: Dto validation error.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<Page<Content<RelationDto>>> {
+        let url = umls_config
+            .relation_url::<types::Source, _>(self.value())
+            .url();
+
+        let response = Relation::<_, types::Source, _>::new(url)
+            .with_client(self.client)
+            .fetch(umls_config)
+            .await?;
+
+        Ok(response)
     }
 }
