@@ -556,6 +556,62 @@ impl<'a> Relation<'a, types::Concept, &Batch<relation::config::Config<Cui>>> {
     }
 }
 
+#[cfg(feature = "reqwest")]
+impl<'a> Relation<'a, types::Source, &relation::config::Config<SourceConcept>> {
+    /// Returns source-asserted relations for given configuration.
+    ///
+    /// The method set default `pageSize` and `pageNumber` to [`DEFAULT_PAGE_SIZE`] and
+    /// [`DEFAULT_PAGE_NUMBER`]. The method also add the `apiKey`.
+    pub fn url(&self) -> url::Url {
+        let labels = self
+            .value()
+            .labels()
+            .iter()
+            .map(|x| x.as_str())
+            .collect::<Vec<&str>>()
+            .join(",");
+
+        let additional_lables = self
+            .value()
+            .additional_labels()
+            .iter()
+            .map(|x| x.as_str())
+            .collect::<Vec<&str>>()
+            .join(",");
+
+        let include_obsolete = self.value().include_obsolete().to_string();
+        let include_suppressible = self.value().include_suppressible().to_string();
+        let page_size = DEFAULT_PAGE_SIZE.to_string();
+        let page_number = DEFAULT_PAGE_NUMBER.to_string();
+
+        let version = self.config().version().to_string();
+        let sab = self.value().target().source().as_str();
+        let code = self.value().target().code().as_str();
+
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&version)
+            .push("source")
+            .push(sab)
+            .push(code)
+            .push("relations");
+
+        url.query_pairs_mut()
+            .append_pair("includeRelationLabels", &labels)
+            .append_pair("includeAdditionalRelationLabels", &additional_lables)
+            .append_pair("includeObsolete", &include_obsolete)
+            .append_pair("includeSuppressible", &include_suppressible)
+            .append_pair("pageSize", &page_size)
+            .append_pair("pageNumber", &page_number)
+            .finish();
+
+        self.config().authenticated_url(url)
+    }
+}
+
 /// Represents parent url.
 pub struct Parent<'a, T, V> {
     _type: PhantomData<T>,
@@ -1707,6 +1763,63 @@ mod tests {
         assert_eq!(
             url.as_str(),
             "http://localhost:8080/rest/content/current/source/SNOMEDCT_US/9468002"
+        );
+    }
+
+    #[cfg(feature = "reqwest")]
+    #[test]
+    fn generate_source_asserted_relations_url_using_configuration() {
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let source_concept =
+            SourceConcept::new("SNOMEDCT_US".parse().unwrap(), "9468002".parse().unwrap());
+
+        let relation_config = relation::config::Config::builder()
+            .target(source_concept)
+            .build()
+            .expect("Should be able to build configuration with default values");
+
+        let url = Relation::<types::Source, _>::new(&config, &relation_config).url();
+        assert_eq!(url.host_str(), Some("localhost"));
+        assert_eq!(url.port(), Some(8080));
+        assert_eq!(
+            url.path(),
+            "/rest/content/current/source/SNOMEDCT_US/9468002/relations"
+        );
+
+        let mut query = url.query_pairs();
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("includeRelationLabels"), Cow::Borrowed("")))
+        );
+        assert_eq!(
+            query.next(),
+            Some((
+                Cow::Borrowed("includeAdditionalRelationLabels"),
+                Cow::Borrowed("")
+            ))
+        );
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("includeObsolete"), Cow::Borrowed("false")))
+        );
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("includeSuppressible"), Cow::Borrowed("false")))
+        );
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("25")))
+        );
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("1")))
+        );
+
+        assert_eq!(
+            query.next(),
+            Some((Cow::Borrowed("apiKey"), Cow::Borrowed("some_api_key")))
         );
     }
 }
