@@ -38,7 +38,7 @@ use crate::{
 };
 
 #[cfg(feature = "reqwest")]
-use crate::relation;
+use crate::{dto::batch, relation};
 
 #[cfg(feature = "reqwest")]
 use crate::dto::source::SourceConcept;
@@ -587,6 +587,61 @@ impl<'a> Relation<'a, types::Source, &relation::config::Config<SourceConcept>> {
         let version = self.config().version().to_string();
         let sab = self.value().target().source().as_str();
         let code = self.value().target().code().as_str();
+
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&version)
+            .push("source")
+            .push(sab)
+            .push(code)
+            .push("relations");
+
+        url.query_pairs_mut()
+            .append_pair("includeRelationLabels", &labels)
+            .append_pair("includeAdditionalRelationLabels", &additional_lables)
+            .append_pair("includeObsolete", &include_obsolete)
+            .append_pair("includeSuppressible", &include_suppressible)
+            .append_pair("pageSize", &page_size)
+            .append_pair("pageNumber", &page_number)
+            .finish();
+
+        self.config().authenticated_url(url)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl<'a> Relation<'a, types::Source, &batch::Batch<relation::config::Config<SourceConcept>>> {
+    /// Returns source-asserted relations for given batch configuration.
+    pub fn url(&self) -> url::Url {
+        let labels = self
+            .value()
+            .value()
+            .labels()
+            .iter()
+            .map(|x| x.as_str())
+            .collect::<Vec<&str>>()
+            .join(",");
+
+        let additional_lables = self
+            .value()
+            .value()
+            .additional_labels()
+            .iter()
+            .map(|x| x.as_str())
+            .collect::<Vec<&str>>()
+            .join(",");
+
+        let include_obsolete = self.value().value().include_obsolete().to_string();
+        let include_suppressible = self.value().value().include_suppressible().to_string();
+        let page_size = self.value().size().to_string();
+        let page_number = self.value().number().to_string();
+
+        let version = self.config().version().to_string();
+        let sab = self.value().value().target().source().as_str();
+        let code = self.value().value().target().code().as_str();
 
         let mut url = self.config().base_url().clone();
         url.path_segments_mut()
