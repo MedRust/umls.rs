@@ -384,3 +384,24 @@ impl
         Ok(self.client)
     }
 }
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, SourceConcept> {
+    /// Fetch source-asserted relations for given source concept.
+    ///
+    /// # Errors
+    /// - [`Error::Client`]: Represent client error.
+    /// - [`Error::Validator`]: Url validation failure.
+    /// - [`Error::Dto`]: Dto validation error.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<Page<Content<RelationDto>>> {
+        let url = umls_config.relation_url(self.value()).url();
+
+        Relation::<_, types::Source, _>::new(url)
+            .with_client(self.client)
+            .fetch(umls_config)
+            .await
+    }
+}

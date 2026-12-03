@@ -667,6 +667,40 @@ impl<'a> Relation<'a, types::Source, &batch::Batch<relation::config::Config<Sour
     }
 }
 
+#[cfg(feature = "reqwest")]
+impl<'a> Relation<'a, types::Source, &SourceConcept> {
+    /// Return source-asserted relations for given source concept.
+    ///
+    /// The method sets page size and number to [`DEFAULT_PAGE_SIZE`] and [`DEFAULT_PAGE_NUMBER`]
+    /// and set api key.
+    pub fn url(&self) -> url::Url {
+        let version = self.config().version().to_string();
+        let sab = self.value().source().as_str();
+        let code = self.value().code().as_str();
+
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&version)
+            .push("source")
+            .push(sab)
+            .push(code)
+            .push("relations");
+
+        let page_size = DEFAULT_PAGE_SIZE.to_string();
+        let page_number = DEFAULT_PAGE_NUMBER.to_string();
+
+        url.query_pairs_mut()
+            .append_pair("pageSize", &page_size)
+            .append_pair("pageNumber", &page_number)
+            .finish();
+
+        self.config().authenticated_url(url)
+    }
+}
+
 /// Represents parent url.
 pub struct Parent<'a, T, V> {
     _type: PhantomData<T>,
