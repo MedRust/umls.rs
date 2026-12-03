@@ -262,7 +262,10 @@ impl<M> serde::Serialize for Relation<WithoutClient, M, url::Url> {
     where
         S: serde::Serializer,
     {
-        self.value().serialize(serializer)
+        let mut url = self.value().clone();
+        url.set_query(None);
+
+        url.serialize(serializer)
     }
 }
 
