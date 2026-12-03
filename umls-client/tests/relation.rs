@@ -251,7 +251,8 @@ async fn fetch_source_asserted_relation_using_default_configuration()
 
     assert!(object.is_atom_cluster_relation_class_type());
 
-    let object = object.try_into_atom_cluster_relation().expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
+    let object = object.try_into_atom_cluster_relation()
+        .expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
 
     assert_eq!(object.ui().as_str(), "R147232259");
     assert!(!object.suppressible());
@@ -363,7 +364,8 @@ async fn fetch_source_asserted_relation_using_default_configuration_in_batch()
 
     assert!(object.is_atom_cluster_relation_class_type());
 
-    let object = object.try_into_atom_cluster_relation().expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
+    let object = object.try_into_atom_cluster_relation()
+        .expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
 
     assert_eq!(object.ui().as_str(), "R147232259");
     assert!(!object.suppressible());
@@ -407,7 +409,8 @@ async fn fetch_source_asserted_relation_using_default_configuration_in_batch()
 
     assert!(object.is_atom_cluster_relation_class_type());
 
-    let object = object.try_into_atom_cluster_relation().expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
+    let object = object.try_into_atom_cluster_relation()
+        .expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
 
     assert_eq!(object.ui().as_str(), "R165380230");
     assert!(!object.suppressible());
@@ -454,7 +457,8 @@ async fn fetch_source_asserted_relation_using_default_configuration_in_batch()
 
     assert!(object.is_atom_cluster_relation_class_type());
 
-    let object = object.try_into_atom_cluster_relation().expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
+    let object = object.try_into_atom_cluster_relation()
+        .expect("Should be able to convert to `AtomClusterRelation` when the object class type is `AtomClusterRelation`");
 
     assert_eq!(object.ui().as_str(), "R147232259");
     assert!(!object.suppressible());
