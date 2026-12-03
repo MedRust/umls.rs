@@ -1,9 +1,16 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, marker::PhantomData};
 
 use crate::{
     core::cui::Cui,
     dto::display_name::{DisplayName, EmptyString},
 };
+
+/// Contains relation configuration types.
+pub mod types {
+    /// Represents zero-cost marker for concept relation.
+    #[derive(Debug, Clone, Copy, Default)]
+    pub struct Concept;
+}
 
 /// Repesents [`Config`] construction errors.
 #[derive(Debug, thiserror::Error)]
@@ -35,34 +42,30 @@ pub enum Error {
 /// # }
 /// ```
 #[derive(Debug, Clone)]
-pub struct Config {
+pub struct Config<T> {
     cui: Cui,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
     include_suppressible: bool,
     source_vocabularies: Vec<DisplayName>,
+    _marker: PhantomData<T>,
 }
 
-impl Config {
+impl<T> Config<T> {
     /// Create and return a [`Builder`] object.
     ///
     /// # Example
     /// ```
-    /// use umls_client::relation::config::Config;
+    /// use umls_client::relation::config::{Config, types::Concept};
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let cui = "C0010200".parse()?;
-    /// let config = Config::builder().cui(cui).build()?;
+    /// let config = Config::<Concept>::builder().cui(cui).build()?;
     /// # Ok(())
     /// # }
     /// ```
-    pub fn builder() -> Builder {
-        Default::default()
-    }
-
-    /// Returns a reference of [`Cui`].
-    pub fn cui(&self) -> &Cui {
-        &self.cui
+    pub fn builder() -> Builder<T> {
+        Builder::new()
     }
 
     /// Returns a reference of relationship labels.
@@ -84,6 +87,13 @@ impl Config {
     pub fn include_suppressible(&self) -> bool {
         self.include_suppressible
     }
+}
+
+impl Config<types::Concept> {
+    /// Returns a reference of [`Cui`].
+    pub fn cui(&self) -> &Cui {
+        &self.cui
+    }
 
     /// Returns reference of source vocabularies.
     pub fn source_vocabularies(&self) -> &[DisplayName] {
@@ -97,29 +107,38 @@ impl Config {
 ///
 /// # Example
 /// ```
-/// use umls_client::relation::config::Builder;
+/// use umls_client::relation::config::{Builder, types::Concept};
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let builder = Builder::new();
+/// let builder = Builder::<Concept>::new();
 /// # Ok(())
 /// # }
 /// ```
 #[derive(Debug, Clone, Default)]
-pub struct Builder {
+pub struct Builder<T> {
     cui: Option<Cui>,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
     include_suppressible: bool,
     source_vocabularies: Vec<DisplayName>,
+    _marker: PhantomData<T>,
 }
 
-impl Builder {
+impl<T> Builder<T> {
     /// Create a new instance of [`Builder`].
     ///
     /// The builder is created with empty relationship labels, additional relationship labels,
     /// source vocabularies and excluding the obsolete and is_suppressible concepts.
     pub fn new() -> Self {
-        Default::default()
+        Self {
+            cui: None,
+            labels: Vec::new(),
+            additional_labels: Vec::new(),
+            include_obsolete: false,
+            include_suppressible: false,
+            source_vocabularies: Vec::new(),
+            _marker: PhantomData,
+        }
     }
 
     /// Sets the relationship concept.
@@ -170,26 +189,11 @@ impl Builder {
         self
     }
 
-    /// Sets source vocabularies where relationships are belongs to.
-    pub fn source_vocabularies(mut self, source_vocabularies: Vec<DisplayName>) -> Self {
-        self.source_vocabularies = source_vocabularies;
-        self
-    }
-
-    /// Add source vocabulary where relationships are belongs to.
-    pub fn try_add_source_vocabulary(
-        mut self,
-        source_vocabulary: impl TryInto<DisplayName, Error = EmptyString>,
-    ) -> Result<Self, EmptyString> {
-        self.source_vocabularies.push(source_vocabulary.try_into()?);
-        Ok(self)
-    }
-
     /// Build [`Config`] object.
     ///
     /// # Errors
     /// - [`Error::MissingCui`]: When cui is not set.
-    pub fn build(self) -> Result<Config, Error> {
+    pub fn build(self) -> Result<Config<T>, Error> {
         let cui = self.cui.ok_or(Error::MissingCui)?;
 
         let labels = self
@@ -220,7 +224,25 @@ impl Builder {
             include_obsolete: self.include_obsolete,
             include_suppressible: self.include_suppressible,
             source_vocabularies,
+            _marker: PhantomData,
         })
+    }
+}
+
+impl Builder<types::Concept> {
+    /// Sets source vocabularies where relationships are belongs to.
+    pub fn source_vocabularies(mut self, source_vocabularies: Vec<DisplayName>) -> Self {
+        self.source_vocabularies = source_vocabularies;
+        self
+    }
+
+    /// Add source vocabulary where relationships are belongs to.
+    pub fn try_add_source_vocabulary(
+        mut self,
+        source_vocabulary: impl TryInto<DisplayName, Error = EmptyString>,
+    ) -> Result<Self, EmptyString> {
+        self.source_vocabularies.push(source_vocabulary.try_into()?);
+        Ok(self)
     }
 }
 

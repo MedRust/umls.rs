@@ -434,7 +434,7 @@ impl<'a> Relation<'a, types::Concept, Cui> {
 }
 
 #[cfg(feature = "reqwest")]
-impl<'a> Relation<'a, types::Concept, &relation::config::Config> {
+impl<'a> Relation<'a, types::Concept, &relation::config::Config<relation::config::types::Concept>> {
     /// Returns concept relations for relation configuration.
     pub fn url(&self) -> url::Url {
         let labels = self
@@ -494,7 +494,9 @@ impl<'a> Relation<'a, types::Concept, &relation::config::Config> {
 }
 
 #[cfg(feature = "reqwest")]
-impl<'a> Relation<'a, types::Concept, &Batch<relation::config::Config>> {
+impl<'a>
+    Relation<'a, types::Concept, &Batch<relation::config::Config<relation::config::types::Concept>>>
+{
     /// Returns concept relations for configuration with batches.
     pub fn url(&self) -> url::Url {
         let labels = self
