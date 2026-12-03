@@ -247,6 +247,15 @@ impl Relation<Client, types::Source, url::Url> {
     }
 }
 
+impl<M> Relation<WithoutClient, M, url::Url> {
+    /// Creates new url without query parameters.
+    pub fn url_without_query_parameter(&self) -> url::Url {
+        let mut url = self.value().clone();
+        url.set_query(None);
+        url
+    }
+}
+
 impl<'de, M> serde::Deserialize<'de> for Relation<WithoutClient, M, url::Url> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
@@ -262,17 +271,13 @@ impl<M> serde::Serialize for Relation<WithoutClient, M, url::Url> {
     where
         S: serde::Serializer,
     {
-        let mut url = self.value().clone();
-        url.set_query(None);
-
-        url.serialize(serializer)
+        self.url_without_query_parameter().serialize(serializer)
     }
 }
 
 impl<M> std::fmt::Display for Relation<WithoutClient, M, url::Url> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut value = self.value().clone();
-        value.set_query(None);
+        let value = self.url_without_query_parameter();
         write!(f, "{}", value)
     }
 }

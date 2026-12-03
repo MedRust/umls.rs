@@ -156,7 +156,7 @@ pub mod umls_string_url_to_relation {
     where
         S: Serializer,
     {
-        let value = value.as_ref().map(|x| x.value().clone());
+        let value = value.as_ref().map(|x| x.url_without_query_parameter());
         let optional_resource = OptionalResource::from_url(value);
         optional_resource.serialize(serializer)
     }
