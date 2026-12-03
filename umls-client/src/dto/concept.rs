@@ -29,7 +29,7 @@ pub struct Payload {
     /// Endpoint for the concept's definitions, when available.
     pub definitions: Option<definition::Definition<umls_http::WithoutClient, Url>>,
     /// Endpoint for the concept's relations, when available.
-    pub relations: Option<relation::Relation<umls_http::WithoutClient, Url>>,
+    pub relations: Option<relation::Relation<umls_http::WithoutClient, types::Concept, Url>>,
     /// Endpoint for the default preferred atom, when available.
     pub default_preferred_atom: atom::Atom<umls_http::WithoutClient, types::atom::Preferred, Url>,
     /// Number of relations associated with the concept.

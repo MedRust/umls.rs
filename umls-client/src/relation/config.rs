@@ -5,13 +5,6 @@ use crate::{
     dto::display_name::{DisplayName, EmptyString},
 };
 
-/// Contains relation configuration types.
-pub mod types {
-    /// Represents zero-cost marker for concept relation.
-    #[derive(Debug, Clone, Copy, Default)]
-    pub struct Concept;
-}
-
 /// Repesents [`Config`] construction errors.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -88,7 +81,7 @@ impl<T> Config<T> {
         self.include_suppressible
     }
 
-    /// Return target.
+    /// Returns target.
     pub fn target(&self) -> &T {
         &self.target
     }

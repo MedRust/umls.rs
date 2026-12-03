@@ -2,6 +2,8 @@
 #[cfg(feature = "reqwest")]
 pub mod config;
 
+use std::marker::PhantomData;
+
 use umls_http::WithoutClient;
 #[cfg(feature = "reqwest")]
 use umls_util::{Content, Page};
@@ -60,12 +62,13 @@ impl<T> From<validator::Error> for Error<T> {
 pub type RelationResult<T> = std::result::Result<T, Error<umls_http::reqwest::Error>>;
 
 /// A UMLS concept relation client.
-pub struct Relation<C, V> {
+pub struct Relation<C, M, V> {
     client: C,
     value: V,
+    _marker: PhantomData<M>,
 }
 
-impl<C, V> Relation<C, V> {
+impl<C, M, V> Relation<C, M, V> {
     /// Return a reference of client.
     pub fn client(&self) -> &C {
         &self.client
@@ -82,7 +85,7 @@ impl<C, V> Relation<C, V> {
     }
 }
 
-impl<V> Relation<WithoutClient, V> {
+impl<M, V> Relation<WithoutClient, M, V> {
     /// Create a new [`Relation`] client for given value.
     ///
     /// The [`Relation`] client is created suing [`WithoutClient`].
@@ -90,20 +93,22 @@ impl<V> Relation<WithoutClient, V> {
         Self {
             client: WithoutClient,
             value,
+            _marker: PhantomData,
         }
     }
 
     /// Create a [`Relation`] object with different client.
-    pub fn with_client<C>(self, client: C) -> Relation<C, V> {
+    pub fn with_client<C>(self, client: C) -> Relation<C, M, V> {
         Relation {
             client,
             value: self.value,
+            _marker: PhantomData,
         }
     }
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, config::Config<Cui>> {
+impl Relation<Client, types::Concept, config::Config<Cui>> {
     /// Fetch concept relationships.
     pub async fn fetch(
         self,
@@ -113,7 +118,7 @@ impl Relation<Client, config::Config<Cui>> {
             .relation_url::<types::Concept, _>(self.value())
             .url();
 
-        let response = Relation::new(url)
+        let response = Relation::<_, types::Concept, _>::new(url)
             .with_client(self.client)
             .fetch(umls_config)
             .await?;
@@ -123,7 +128,7 @@ impl Relation<Client, config::Config<Cui>> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, Batch<config::Config<Cui>>> {
+impl Relation<Client, types::Concept, Batch<config::Config<Cui>>> {
     /// Fetch concept relationships for configuration.
     ///
     /// The function fetches the concept realtionship for specified page size and page number. The function
@@ -135,7 +140,7 @@ impl Relation<Client, Batch<config::Config<Cui>>> {
             .relation_url::<types::Concept, _>(&self.value)
             .url();
 
-        let page = Relation::new(url)
+        let page = Relation::<_, types::Concept, _>::new(url)
             .with_client(self.client().clone())
             .fetch(umls_config)
             .await?;
@@ -145,7 +150,7 @@ impl Relation<Client, Batch<config::Config<Cui>>> {
 }
 
 #[cfg(feature = "reqwest")]
-impl Relation<Client, url::Url> {
+impl Relation<Client, types::Concept, url::Url> {
     /// Fetch concept relations for given url.
     ///
     /// The method is responsible for url validation, authentication and sending request and
@@ -155,7 +160,7 @@ impl Relation<Client, url::Url> {
         umls_config: &crate::config::Config,
     ) -> RelationResult<Page<Content<RelationDto>>> {
         umls_config
-            .relation_url_validator(self.value())
+            .relation_url_validator::<types::Concept>(self.value())
             .validate()?;
 
         let client = self.client;
@@ -172,12 +177,19 @@ impl Relation<Client, url::Url> {
 }
 
 #[cfg(feature = "reqwest")]
-impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Config<Cui>>>> {
+impl
+    crate::search::Page<
+        Content<RelationDto>,
+        Relation<Client, types::Concept, Batch<config::Config<Cui>>>,
+    >
+{
     /// Validate and return a prepared [`Relation`] client to fetch next page.
     ///
     /// The function may return [`BatchError::Overflow`] if there is not next page or the page
     /// number value is more then the [`u64::MAX`].
-    pub fn next(mut self) -> Result<Relation<Client, Batch<config::Config<Cui>>>, BatchError> {
+    pub fn next(
+        mut self,
+    ) -> Result<Relation<Client, types::Concept, Batch<config::Config<Cui>>>, BatchError> {
         if !self.has_next() {
             return Err(BatchError::Overflow);
         }
@@ -191,7 +203,9 @@ impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Co
     ///
     /// The function may return [`BatchError::NoPreviousPage`] if there is not previous page or try
     /// to set page number less then 1.
-    pub fn previous(mut self) -> Result<Relation<Client, Batch<config::Config<Cui>>>, BatchError> {
+    pub fn previous(
+        mut self,
+    ) -> Result<Relation<Client, types::Concept, Batch<config::Config<Cui>>>, BatchError> {
         if !self.has_previous() {
             return Err(BatchError::NoPreviousPage);
         }
@@ -199,5 +213,32 @@ impl crate::search::Page<Content<RelationDto>, Relation<Client, Batch<config::Co
         self.client_mut().value_mut().checked_previous()?;
 
         Ok(self.client)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, url::Url> {
+    /// Fetch source relations for given url.
+    ///
+    /// The method is responsible for url validation, authentication and sending request and
+    /// processing the response.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<Page<Content<RelationDto>>> {
+        umls_config
+            .relation_url_validator::<types::Source>(self.value())
+            .validate()?;
+
+        let client = self.client;
+        let url = umls_config.authenticated_url(self.value);
+
+        let response = client
+            .fetch_page_content::<_, SerializableRelation>(url)
+            .await?;
+
+        response
+            .try_iter_map(TryInto::<RelationDto>::try_into)
+            .map_err(Error::Dto)
     }
 }
