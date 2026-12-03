@@ -246,7 +246,7 @@ impl Relation<Client, types::Source, url::Url> {
     }
 }
 
-impl<'de> serde::Deserialize<'de> for Relation<WithoutClient, types::Source, url::Url> {
+impl<'de, M> serde::Deserialize<'de> for Relation<WithoutClient, M, url::Url> {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: serde::Deserializer<'de>,
@@ -256,7 +256,7 @@ impl<'de> serde::Deserialize<'de> for Relation<WithoutClient, types::Source, url
     }
 }
 
-impl serde::Serialize for Relation<WithoutClient, types::Source, url::Url> {
+impl<M> serde::Serialize for Relation<WithoutClient, M, url::Url> {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -265,7 +265,7 @@ impl serde::Serialize for Relation<WithoutClient, types::Source, url::Url> {
     }
 }
 
-impl std::fmt::Display for Relation<WithoutClient, types::Source, url::Url> {
+impl<M> std::fmt::Display for Relation<WithoutClient, M, url::Url> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut value = self.value().clone();
         value.set_query(None);
