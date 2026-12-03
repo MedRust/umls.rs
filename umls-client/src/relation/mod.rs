@@ -21,8 +21,6 @@ use crate::dto::relation::SerializableRelation;
 #[cfg(feature = "reqwest")]
 use crate::types;
 
-use crate::types::Source;
-
 #[cfg(feature = "reqwest")]
 use crate::dto::relation::RelationDto;
 
@@ -325,7 +323,7 @@ impl Relation<Client, types::Source, batch::Batch<config::Config<SourceConcept>>
     ) -> RelationResult<
         Response<
             Page<Content<RelationDto>>,
-            Relation<Client, Source, Batch<config::Config<SourceConcept>>>,
+            Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>,
         >,
     > {
         let url = umls_config
@@ -347,7 +345,7 @@ impl Relation<Client, types::Source, batch::Batch<config::Config<SourceConcept>>
 impl
     crate::search::Page<
         Content<RelationDto>,
-        Relation<Client, Source, Batch<config::Config<SourceConcept>>>,
+        Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>,
     >
 {
     /// Validate and return a prepared [`Relation`] client to fetch next page.
