@@ -432,8 +432,10 @@ mod test {
 
     #[test]
     fn returns_opaque_error_on_non_ascii_header() {
+        let header_value = http::HeaderValue::from_bytes(b"9f86d081_\xFF\xFE\xFD_15a3bf4f")
+            .expect("Valid HTTP header bytes should be accepted.");
         let response: reqwest::Response = http::Response::builder()
-            .header("CONTENT-TYPE", "9f86d081_äöüß_ñçøå_15a3bf4f")
+            .header("CONTENT-TYPE", header_value)
             .body(reqwest::Body::default())
             .expect("Valid object should build the response object.")
             .into();

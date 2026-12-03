@@ -306,7 +306,7 @@ impl UmlsServer {
             Err(message) => return failure(message),
         };
 
-        let mut builder = relation::config::Config::builder(cui);
+        let mut builder = relation::config::Config::builder().cui(cui);
 
         if args.include_obsolete {
             builder = builder.include_obsolete();
@@ -343,11 +343,14 @@ impl UmlsServer {
             return failure("Failed to create UMLS source vocabularies.");
         };
 
-        let config = builder
+        let Ok(config) = builder
             .labels(labels)
             .additional_labels(additional_labels)
             .source_vocabularies(source_vocabularies)
-            .build();
+            .build()
+        else {
+            return failure("Failed to build concept relation configuration using arguments.");
+        };
 
         let batch = Batch::new(size, number, config);
 
