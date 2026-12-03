@@ -16,6 +16,7 @@ use crate::dto::relation;
 #[cfg(feature = "reqwest")]
 use crate::dto::relation::SerializableRelation;
 
+#[cfg(feature = "reqwest")]
 use crate::types;
 
 #[cfg(feature = "reqwest")]
