@@ -130,3 +130,117 @@ pub mod optional_url {
         })
     }
 }
+
+/// Serializes and deserializes an optional [`Relation`](crate::relation::Relation) endpoint URL using the UMLS `"NONE"` sentinel.
+///
+/// During deserialization, `"NONE"` maps to [`Option::None`], and a valid URL string maps to
+/// `Some(Relation::new(url))`.
+///
+/// During serialization, [`Option::None`] is serialized as `"NONE"`, and `Some(relation)` is
+/// serialized as the underlying URL string.
+pub mod umls_string_url_to_relation {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use umls_http::WithoutClient;
+
+    use crate::{dto::concept::OptionalResource, relation::Relation};
+
+    /// Serializes an optional [`Relation`] URL, writing `"NONE"` when absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a serializer error if writing the URL string or `"NONE"` sentinel fails.
+    pub fn serialize<S, M>(
+        value: &Option<Relation<WithoutClient, M, url::Url>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let value = value.as_ref().map(|x| x.value().clone());
+        let optional_resource = OptionalResource::from_url(value);
+        optional_resource.serialize(serializer)
+    }
+
+    /// Deserializes a UMLS resource URL string or `"NONE"` sentinel into an optional [`Relation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a deserializer error if the input is not a string, is empty/whitespace-only, or is
+    /// neither `"NONE"` nor a valid URL.
+    pub fn deserialize<'de, D, M>(
+        deserializer: D,
+    ) -> Result<Option<Relation<WithoutClient, M, url::Url>>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        OptionalResource::deserialize(deserializer)
+            .map(|x| x.url())
+            .map(|x| x.map(Relation::new))
+    }
+}
+
+#[cfg(test)]
+mod test {
+
+    use serde::{Deserialize, Serialize};
+    use serde_json::json;
+    use umls_http::WithoutClient;
+
+    use crate::{relation::Relation, types};
+
+    use super::*;
+
+    #[derive(Debug, Serialize, Deserialize)]
+    struct Example {
+        #[serde(with = "umls_string_url_to_relation")]
+        relation: Option<Relation<WithoutClient, types::Source, url::Url>>,
+    }
+
+    #[test]
+    fn serialize_relation() {
+        let url =
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+                .parse::<url::Url>()
+                .expect("The value URL should be parsed to Url object");
+        let relation = Relation::<_, types::Source, _>::new(url);
+        let example = Example {
+            relation: Some(relation),
+        };
+
+        let json_value = serde_json::to_value(&example)
+            .expect("The valid example should be serialize to JSON object");
+
+        assert_eq!(
+            json_value["relation"],
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+        );
+
+        let example = Example { relation: None };
+
+        let json_value = serde_json::to_value(&example)
+            .expect("The valid example should be serialize to JSON object");
+
+        assert_eq!(json_value["relation"], "NONE");
+    }
+
+    #[test]
+    fn deserialize_relation() {
+        let json_value = json!({
+            "relation": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+        });
+
+        let example = serde_json::from_value::<Example>(json_value)
+            .expect("Valid should should be deserialize to example.");
+
+        assert_eq!(
+            example
+                .relation
+                .as_ref()
+                .map(|x| x.value())
+                .map(|x| x.as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+            )
+        );
+    }
+}

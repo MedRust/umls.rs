@@ -1,6 +1,8 @@
+use crate::dto::serde::umls_string_url_to_relation;
 use serde::{Deserialize, Serialize};
+use umls_http::WithoutClient;
 
-use crate::dto::display_name::DisplayName;
+use crate::{dto::display_name::DisplayName, relation, types};
 
 /// A source-asserted concept or atom cluster defined by a source vocabulary (such as SNOMED CT or MeSH).
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -15,9 +17,36 @@ pub struct SourceAtomCluster {
     atom_count: u64,
     #[serde(rename = "cVMemberCount")]
     cv_member_count: u64,
+
+    #[serde(with = "umls_string_url_to_relation", default)]
+    relations: Option<relation::Relation<WithoutClient, types::Source, url::Url>>,
 }
 
 impl SourceAtomCluster {
+    /// Creates a new [`SourceAtomCluster`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        ui: DisplayName,
+        name: DisplayName,
+        root_source: DisplayName,
+        suppressible: bool,
+        obsolete: bool,
+        atom_count: u64,
+        cv_member_count: u64,
+        relations: Option<relation::Relation<WithoutClient, types::Source, url::Url>>,
+    ) -> Self {
+        Self {
+            ui,
+            name,
+            root_source,
+            suppressible,
+            obsolete,
+            atom_count,
+            cv_member_count,
+            relations,
+        }
+    }
+
     /// Returns the unique identifier (e.g. SNOMED CT code) of this source concept.
     pub fn ui(&self) -> &DisplayName {
         &self.ui
@@ -52,6 +81,11 @@ impl SourceAtomCluster {
     pub fn cv_member_count(&self) -> u64 {
         self.cv_member_count
     }
+
+    /// Returns relations client.
+    pub fn relations(&self) -> Option<&relation::Relation<WithoutClient, types::Source, url::Url>> {
+        self.relations.as_ref()
+    }
 }
 
 /// A source-asserted concept identified by its source vocabulary and code.
@@ -75,5 +109,124 @@ impl SourceConcept {
     /// Returns the unique code/identifier of associated source vocabulary.
     pub fn code(&self) -> &DisplayName {
         &self.code
+    }
+}
+
+#[cfg(test)]
+mod test {
+
+    use serde_json::json;
+
+    use crate::relation::Relation;
+
+    use super::*;
+
+    #[test]
+    fn serialize_source_concept_infomation() {
+        let url: url::Url =
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+                .parse()
+                .unwrap();
+        let relations = Relation::<_, types::Source, _>::new(url);
+        let object = SourceAtomCluster::new(
+            "9468002".try_into().unwrap(),
+            "Closed fracture of carpal bone".try_into().unwrap(),
+            "SNOMEDCT_US".try_into().unwrap(),
+            false,
+            false,
+            8,
+            0,
+            Some(relations),
+        );
+
+        let value = serde_json::to_value(object).unwrap();
+        assert_eq!(value["ui"], "9468002");
+        assert_eq!(value["suppressible"], false);
+        assert_eq!(value["obsolete"], false);
+        assert_eq!(value["rootSource"], "SNOMEDCT_US");
+        assert_eq!(value["atomCount"], 8);
+        assert_eq!(value["cVMemberCount"], 0);
+        assert_eq!(value["name"], "Closed fracture of carpal bone");
+        assert_eq!(
+            value["relations"],
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+        );
+    }
+
+    #[test]
+    fn serialize_source_atom_cluster_with_no_relations() {
+        let object = SourceAtomCluster::new(
+            "9468002".try_into().unwrap(),
+            "Closed fracture of carpal bone".try_into().unwrap(),
+            "SNOMEDCT_US".try_into().unwrap(),
+            false,
+            false,
+            8,
+            0,
+            None,
+        );
+
+        let value = serde_json::to_value(object).unwrap();
+        assert_eq!(value["ui"], "9468002");
+        assert_eq!(value["suppressible"], false);
+        assert_eq!(value["obsolete"], false);
+        assert_eq!(value["rootSource"], "SNOMEDCT_US");
+        assert_eq!(value["atomCount"], 8);
+        assert_eq!(value["cVMemberCount"], 0);
+        assert_eq!(value["name"], "Closed fracture of carpal bone");
+        assert_eq!(value["relations"], "NONE");
+    }
+
+    #[test]
+    fn deserialize_json_to_source_atom_cluster() {
+        let json_value = json!({
+            "ui": "9468002",
+            "suppressible": false,
+            "obsolete": false,
+            "rootSource": "SNOMEDCT_US",
+            "atomCount": 8,
+            "cVMemberCount": 0,
+            "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
+            "name": "Closed fracture of carpal bone"
+        });
+
+        let object = serde_json::from_value::<SourceAtomCluster>(json_value).unwrap();
+        assert_eq!(object.ui().as_str(), "9468002");
+        assert!(!object.suppressible());
+        assert!(!object.obsolete());
+        assert_eq!(object.root_source().as_str(), "SNOMEDCT_US");
+        assert_eq!(object.atom_count(), 8);
+        assert_eq!(object.cv_member_count(), 0);
+        assert_eq!(object.name().as_str(), "Closed fracture of carpal bone");
+        assert_eq!(
+            object.relations().map(|x| x.value().as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+            )
+        );
+    }
+
+    #[test]
+    fn deserialize_json_to_source_atom_cluster_without_relations() {
+        let json_value = json!({
+            "ui": "9468002",
+            "suppressible": false,
+            "obsolete": false,
+            "rootSource": "SNOMEDCT_US",
+            "atomCount": 8,
+            "cVMemberCount": 0,
+            "relations": "NONE",
+            "name": "Closed fracture of carpal bone"
+        });
+
+        let object = serde_json::from_value::<SourceAtomCluster>(json_value).unwrap();
+        assert_eq!(object.ui().as_str(), "9468002");
+        assert!(!object.suppressible());
+        assert!(!object.obsolete());
+        assert_eq!(object.root_source().as_str(), "SNOMEDCT_US");
+        assert_eq!(object.atom_count(), 8);
+        assert_eq!(object.cv_member_count(), 0);
+        assert_eq!(object.name().as_str(), "Closed fracture of carpal bone");
+        assert!(object.relations().is_none());
     }
 }

@@ -14,7 +14,9 @@ use crate::core::url::validator;
 
 use crate::dto::relation;
 #[cfg(feature = "reqwest")]
-use crate::{dto::relation::SerializableRelation, types};
+use crate::dto::relation::SerializableRelation;
+
+use crate::types;
 
 #[cfg(feature = "reqwest")]
 use crate::dto::relation::RelationDto;
@@ -62,6 +64,7 @@ impl<T> From<validator::Error> for Error<T> {
 pub type RelationResult<T> = std::result::Result<T, Error<umls_http::reqwest::Error>>;
 
 /// A UMLS concept relation client.
+#[derive(Debug, Clone)]
 pub struct Relation<C, M, V> {
     client: C,
     value: V,
@@ -240,5 +243,32 @@ impl Relation<Client, types::Source, url::Url> {
         response
             .try_iter_map(TryInto::<RelationDto>::try_into)
             .map_err(Error::Dto)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Relation<WithoutClient, types::Source, url::Url> {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let url = url::Url::deserialize(deserializer)?;
+        Ok(Relation::new(url))
+    }
+}
+
+impl serde::Serialize for Relation<WithoutClient, types::Source, url::Url> {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.value().serialize(serializer)
+    }
+}
+
+impl std::fmt::Display for Relation<WithoutClient, types::Source, url::Url> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut value = self.value().clone();
+        value.set_query(None);
+        write!(f, "{}", value)
     }
 }
