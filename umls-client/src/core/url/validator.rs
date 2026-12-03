@@ -431,6 +431,26 @@ impl<'a> Relation<'a, super::types::Concept> {
     }
 }
 
+impl<'a> Relation<'a, super::types::Source> {
+    /// Validate source relation url.
+    ///
+    /// The method validate against the base url.
+    ///
+    ///
+    /// # Errors
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch or empty.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::source_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("relations")?
+            .finish()
+    }
+}
+
 /// Represents parent url validator.
 pub struct Parent<'a, T> {
     config: &'a Config,
@@ -760,7 +780,9 @@ mod tests {
     fn validates_concept_relation_url() {
         let config = umls_config("http://localhost:8080/rest");
         let url = url_from_str("http://localhost:8080/rest/content/current/CUI/C0009044/relations");
-        let is_success = Relation::new(&config, &url).validate().is_ok();
+        let is_success = Relation::<types::Concept>::new(&config, &url)
+            .validate()
+            .is_ok();
         assert!(is_success);
     }
 
@@ -775,7 +797,7 @@ mod tests {
         ];
         for url in urls {
             let url = url_from_str(url);
-            let result = Relation::new(&config, &url).validate();
+            let result = Relation::<types::Concept>::new(&config, &url).validate();
             assert!(matches!(result, Err(Error::InvalidPath)));
         }
     }

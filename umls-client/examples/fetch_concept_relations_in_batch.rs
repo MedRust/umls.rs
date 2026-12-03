@@ -14,7 +14,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let client = Client::default();
     let cui = "C0010200".parse()?;
-    let config = Config::builder().cui(cui).build()?;
+    let config = Config::builder().target(cui).build()?;
     let batch = Batch::new(1.try_into()?, 2.try_into()?, config);
 
     let page = Relation::new(batch)

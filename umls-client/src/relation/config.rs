@@ -5,20 +5,13 @@ use crate::{
     dto::display_name::{DisplayName, EmptyString},
 };
 
-/// Contains relation configuration types.
-pub mod types {
-    /// Represents zero-cost marker for concept relation.
-    #[derive(Debug, Clone, Copy, Default)]
-    pub struct Concept;
-}
-
 /// Repesents [`Config`] construction errors.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
-    /// Repesents missing Cui in concept relations.
-    #[error("Mssing CUI")]
-    MissingCui,
+    /// Represents missing target.
+    #[error("Missing Source-asserted target")]
+    MissingTarget,
 }
 
 /// A relationship configuration.
@@ -31,8 +24,8 @@ pub enum Error {
 /// use umls_client::core::cui::Cui;
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let cui: Cui = "C0010200".parse()?;
-/// let config = Config::builder().cui(cui.clone()).build()?;
-/// assert_eq!(config.cui(), &cui);
+/// let config = Config::builder().target(cui.clone()).build()?;
+/// assert_eq!(config.target(), &cui);
 /// assert!(config.labels().is_empty());
 /// assert!(config.additional_labels().is_empty());
 /// assert!(!config.include_obsolete());
@@ -43,13 +36,12 @@ pub enum Error {
 /// ```
 #[derive(Debug, Clone)]
 pub struct Config<T> {
-    cui: Cui,
+    target: T,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
     include_suppressible: bool,
     source_vocabularies: Vec<DisplayName>,
-    _marker: PhantomData<T>,
 }
 
 impl<T> Config<T> {
@@ -57,10 +49,11 @@ impl<T> Config<T> {
     ///
     /// # Example
     /// ```
-    /// use umls_client::relation::config::{Config, types::Concept};
+    /// use umls_client::relation::config::Config;
+    /// use umls_client::core::cui::Cui;
     /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
     /// let cui = "C0010200".parse()?;
-    /// let config = Config::<Concept>::builder().cui(cui).build()?;
+    /// let config = Config::<Cui>::builder().target(cui).build()?;
     /// # Ok(())
     /// # }
     /// ```
@@ -87,14 +80,14 @@ impl<T> Config<T> {
     pub fn include_suppressible(&self) -> bool {
         self.include_suppressible
     }
+
+    /// Returns target.
+    pub fn target(&self) -> &T {
+        &self.target
+    }
 }
 
-impl Config<types::Concept> {
-    /// Returns a reference of [`Cui`].
-    pub fn cui(&self) -> &Cui {
-        &self.cui
-    }
-
+impl Config<Cui> {
     /// Returns reference of source vocabularies.
     pub fn source_vocabularies(&self) -> &[DisplayName] {
         &self.source_vocabularies
@@ -107,15 +100,16 @@ impl Config<types::Concept> {
 ///
 /// # Example
 /// ```
-/// use umls_client::relation::config::{Builder, types::Concept};
+/// use umls_client::relation::config::Builder;
+/// use umls_client::core::cui::Cui;
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
-/// let builder = Builder::<Concept>::new();
+/// let builder = Builder::<Cui>::new();
 /// # Ok(())
 /// # }
 /// ```
 #[derive(Debug, Clone, Default)]
 pub struct Builder<T> {
-    cui: Option<Cui>,
+    target: Option<T>,
     labels: Vec<DisplayName>,
     additional_labels: Vec<DisplayName>,
     include_obsolete: bool,
@@ -131,7 +125,7 @@ impl<T> Builder<T> {
     /// source vocabularies and excluding the obsolete and is_suppressible concepts.
     pub fn new() -> Self {
         Self {
-            cui: None,
+            target: None,
             labels: Vec::new(),
             additional_labels: Vec::new(),
             include_obsolete: false,
@@ -141,9 +135,9 @@ impl<T> Builder<T> {
         }
     }
 
-    /// Sets the relationship concept.
-    pub fn cui(mut self, cui: Cui) -> Self {
-        self.cui = Some(cui);
+    /// Sets target.
+    pub fn target(mut self, target: T) -> Self {
+        self.target = Some(target);
         self
     }
 
@@ -192,9 +186,9 @@ impl<T> Builder<T> {
     /// Build [`Config`] object.
     ///
     /// # Errors
-    /// - [`Error::MissingCui`]: When cui is not set.
+    /// - [`Error::MissingTarget`]: When target is not set.
     pub fn build(self) -> Result<Config<T>, Error> {
-        let cui = self.cui.ok_or(Error::MissingCui)?;
+        let target = self.target.ok_or(Error::MissingTarget)?;
 
         let labels = self
             .labels
@@ -218,18 +212,17 @@ impl<T> Builder<T> {
             .collect();
 
         Ok(Config {
-            cui,
+            target,
             labels,
             additional_labels,
             include_obsolete: self.include_obsolete,
             include_suppressible: self.include_suppressible,
             source_vocabularies,
-            _marker: PhantomData,
         })
     }
 }
 
-impl Builder<types::Concept> {
+impl Builder<Cui> {
     /// Sets source vocabularies where relationships are belongs to.
     pub fn source_vocabularies(mut self, source_vocabularies: Vec<DisplayName>) -> Self {
         self.source_vocabularies = source_vocabularies;
@@ -249,15 +242,17 @@ impl Builder<types::Concept> {
 #[cfg(test)]
 mod tests {
 
+    use crate::dto::source::SourceConcept;
+
     use super::*;
 
     #[test]
-    fn build_default_configuration() -> Result<(), Box<dyn std::error::Error>> {
-        let cui = "C0010200".parse()?;
+    fn build_default_concept_configuration() -> Result<(), Box<dyn std::error::Error>> {
+        let cui = "C0010200".parse::<Cui>()?;
 
-        let config = Config::builder().cui(cui).build()?;
+        let config = Config::builder().target(cui).build()?;
 
-        assert_eq!(config.cui().as_str(), "C0010200");
+        assert_eq!(config.target().as_str(), "C0010200");
         assert!(config.labels().is_empty());
         assert!(config.additional_labels().is_empty());
         assert!(config.source_vocabularies().is_empty());
@@ -268,38 +263,31 @@ mod tests {
     }
 
     #[test]
-    fn build_configuration() -> Result<(), Box<dyn std::error::Error>> {
-        let cui = "C0010200".parse()?;
+    fn build_default_source_configuration() {
+        let source = "LNC"
+            .parse()
+            .expect("Non-empty string should be converted to DisplayName");
+        let code = "44255-8"
+            .parse()
+            .expect("Non-empty string should be converted to DisplayName");
+        let source = SourceConcept::new(source, code);
 
         let config = Config::builder()
-            .cui(cui)
-            .try_add_label("CHD")?
-            .try_add_label("CHD")?
-            .try_add_additional_label("isa")?
-            .try_add_additional_label("isa")?
-            .try_add_source_vocabulary("Disease or Syndrome")?
-            .try_add_source_vocabulary("Disease or Syndrome")?
-            .include_suppressible()
-            .include_obsolete()
-            .build()?;
+            .target(source)
+            .build()
+            .expect("Set source should build a relation config");
 
-        assert_eq!(config.cui().as_str(), "C0010200");
+        assert_eq!(config.target().source().as_str(), "LNC");
+        assert_eq!(config.target().code().as_str(), "44255-8");
+        assert!(config.labels().is_empty());
+        assert!(config.additional_labels().is_empty());
+        assert!(!config.include_obsolete());
+        assert!(!config.include_suppressible());
+    }
 
-        assert!(!config.labels().is_empty());
-        assert_eq!(config.labels().first().unwrap().as_str(), "CHD");
-
-        assert!(!config.additional_labels().is_empty());
-        assert_eq!(config.additional_labels().first().unwrap().as_str(), "isa");
-
-        assert!(!config.source_vocabularies().is_empty());
-        assert_eq!(
-            config.source_vocabularies().first().unwrap().as_str(),
-            "Disease or Syndrome"
-        );
-
-        assert!(config.include_obsolete());
-        assert!(config.include_suppressible());
-
-        Ok(())
+    #[test]
+    fn failed_to_build_configuration_on_missing_target() {
+        let result = Config::<Cui>::builder().build();
+        assert!(matches!(result, Err(Error::MissingTarget)));
     }
 }
