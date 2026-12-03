@@ -1,5 +1,5 @@
 use crate::{atom, definition, dto::display_name::get_trimmed_non_empty_string, relation, types};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 /// A full concept returned by the UMLS content endpoint.
@@ -138,6 +138,43 @@ impl<'de> Deserialize<'de> for OptionalResource {
 
         let url: Url = trimmed.parse().map_err(serde::de::Error::custom)?;
         Ok(OptionalResource::Available(url))
+    }
+}
+
+impl Serialize for OptionalResource {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let value = match self {
+            Self::Available(url) => url.as_str(),
+            Self::Unavailable => "NONE",
+        };
+        value.serialize(serializer)
+    }
+}
+
+impl OptionalResource {
+    /// Creates an [`OptionalResource`] from an optional [`Url`].
+    ///
+    /// Returns [`OptionalResource::Available`] when `url` is `Some`, and
+    /// [`OptionalResource::Unavailable`] when `url` is `None`.
+    pub fn from_url(url: Option<Url>) -> Self {
+        match url {
+            Some(url) => Self::Available(url),
+            None => Self::Unavailable,
+        }
+    }
+
+    /// Consumes this resource and returns its underlying [`Url`], if available.
+    ///
+    /// Returns `Some(url)` for [`OptionalResource::Available`] and `None` for
+    /// [`OptionalResource::Unavailable`].
+    pub fn url(self) -> Option<Url> {
+        match self {
+            Self::Available(url) => Some(url),
+            Self::Unavailable => None,
+        }
     }
 }
 
