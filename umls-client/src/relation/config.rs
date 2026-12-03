@@ -7,6 +7,7 @@ use crate::{
 
 /// Repesents [`Config`] construction errors.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// Repesents missing Cui in concept relations.
     #[error("Mssing CUI")]
