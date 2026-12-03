@@ -4,6 +4,7 @@ use clap::Parser;
 use umls_client::{
     dto::batch::Batch,
     relation::{Relation, config::Config},
+    types,
 };
 use umls_http::reqwest::Client;
 
@@ -17,7 +18,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let config = Config::builder().target(cui).build()?;
     let batch = Batch::new(1.try_into()?, 2.try_into()?, config);
 
-    let page = Relation::new(batch)
+    let page = Relation::<_, types::Concept, _>::new(batch)
         .with_client(client)
         .fetch(&umls_config)
         .await?

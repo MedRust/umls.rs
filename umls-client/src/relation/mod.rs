@@ -8,10 +8,12 @@ use umls_http::WithoutClient;
 #[cfg(feature = "reqwest")]
 use umls_util::{Content, Page};
 
-#[cfg(feature = "reqwest")]
-use crate::core::cui::Cui;
 use crate::core::url::validator;
+#[cfg(feature = "reqwest")]
+use crate::{core::cui::Cui, dto::source::SourceConcept};
 
+#[cfg(feature = "reqwest")]
+use crate::dto::batch;
 use crate::dto::relation;
 #[cfg(feature = "reqwest")]
 use crate::dto::relation::SerializableRelation;
@@ -279,5 +281,125 @@ impl<M> std::fmt::Display for Relation<WithoutClient, M, url::Url> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let value = self.url_without_query_parameter();
         write!(f, "{}", value)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, config::Config<SourceConcept>> {
+    /// Fetch source-asserted relations for given configuration.
+    ///
+    /// # Errors
+    /// - [`Error::Client`]: Represent client error.
+    /// - [`Error::Validator`]: Url validation failure.
+    /// - [`Error::Dto`]: Dto validation error.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<Page<Content<RelationDto>>> {
+        let url = umls_config
+            .relation_url::<types::Source, _>(self.value())
+            .url();
+
+        let response = Relation::<_, types::Source, _>::new(url)
+            .with_client(self.client)
+            .fetch(umls_config)
+            .await?;
+
+        Ok(response)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, batch::Batch<config::Config<SourceConcept>>> {
+    /// Fetch pagable source-asserted relations for given configuration.
+    ///
+    /// # Errors
+    /// - [`Error::Client`]: Represent client error.
+    /// - [`Error::Validator`]: Url validation failure.
+    /// - [`Error::Dto`]: Dto validation error.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<
+        Response<
+            Page<Content<RelationDto>>,
+            Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>,
+        >,
+    > {
+        let url = umls_config
+            .relation_url::<types::Source, _>(self.value())
+            .url();
+
+        let response = Relation::<_, types::Source, _>::new(url)
+            .with_client(self.client.clone())
+            .fetch(umls_config)
+            .await?;
+
+        let response = Response::new(response, self);
+
+        Ok(response)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl
+    crate::search::Page<
+        Content<RelationDto>,
+        Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>,
+    >
+{
+    /// Validate and return a prepared [`Relation`] client to fetch next page.
+    ///
+    /// # Errors:
+    /// - [`BatchError::Overflow`]: on no next page.
+    pub fn next(
+        mut self,
+    ) -> Result<Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>, BatchError>
+    {
+        if !self.has_next() {
+            return Err(BatchError::Overflow);
+        }
+
+        self.client_mut().value_mut().checked_next()?;
+
+        Ok(self.client)
+    }
+
+    /// Validate the return a prepared [`Relation`] client to fetch previous page.
+    ///
+    /// # Errors:
+    /// - [`BatchError::NoPreviousPage`]: on no previous page.
+    pub fn previous(
+        mut self,
+    ) -> Result<Relation<Client, types::Source, Batch<config::Config<SourceConcept>>>, BatchError>
+    {
+        if !self.has_previous() {
+            return Err(BatchError::NoPreviousPage);
+        }
+
+        self.client_mut().value_mut().checked_previous()?;
+
+        Ok(self.client)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Relation<Client, types::Source, SourceConcept> {
+    /// Fetch source-asserted relations for given source concept.
+    ///
+    /// # Errors
+    /// - [`Error::Client`]: Represent client error.
+    /// - [`Error::Validator`]: Url validation failure.
+    /// - [`Error::Dto`]: Dto validation error.
+    pub async fn fetch(
+        self,
+        umls_config: &crate::config::Config,
+    ) -> RelationResult<Page<Content<RelationDto>>> {
+        let url = umls_config.relation_url(self.value()).url();
+
+        Relation::<_, types::Source, _>::new(url)
+            .with_client(self.client)
+            .fetch(umls_config)
+            .await
     }
 }
