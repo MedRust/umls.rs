@@ -8,6 +8,7 @@ use crate::{
 /// Contains relation configuration types.
 pub mod types {
     /// Represents zero-cost marker for concept relation.
+    #[derive(Debug, Clone, Copy, Default)]
     pub struct Concept;
 }
 
