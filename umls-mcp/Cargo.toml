@@ -19,6 +19,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "signal
 reqwest = "0.13"
 umls-client = { path = "../umls-client", features = ["reqwest"] }
 umls-http = { path = "../umls-http", features = ["reqwest"] }
+env_logger = "0.11.12"
 
 [dev-dependencies]
 httpmock = "0.8.3"

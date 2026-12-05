@@ -11,10 +11,17 @@ use umls_client::{
     atom,
     config::Config,
     core::{aui::Aui, cui::Cui},
-    dto::{batch::Batch, display_name::DisplayName, relation::ClassType, source::SourceConcept},
+    dto::{
+        self,
+        batch::Batch,
+        display_name::{DisplayName, EmptyString},
+        relation::{AtomClusterRelation, ClassType},
+        source::SourceConcept,
+    },
     info::Info,
     parent::Parent,
-    relation, search, types,
+    relation::{self, Relation},
+    search, types,
 };
 use umls_http::{WithoutClient, reqwest::Client};
 
@@ -66,6 +73,7 @@ struct ConceptRelationArgs {
     page_size: Option<u64>,
 }
 
+/// Atom parent arguments.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct AtomParentsArgs {
@@ -74,6 +82,7 @@ pub struct AtomParentsArgs {
     page_size: Option<u64>,
 }
 
+/// Source-asserted parent argumnets.
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SourceAssertedParentArgs {
@@ -83,8 +92,48 @@ pub struct SourceAssertedParentArgs {
     page_size: Option<u64>,
 }
 
+/// Source-asserted relation arguments.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct SourceAssertedRelationArgs {
+    source: String,
+    code: String,
+    include_obsolete: bool,
+    include_suppressible: bool,
+    labels: Vec<String>,
+    additional_labels: Vec<String>,
+    page_number: Option<u64>,
+    page_size: Option<u64>,
+}
+
+impl SourceAssertedRelationArgs {
+    /// Creates new [`SourceAssertedRelationArgs`] object.
+    #[allow(clippy::too_many_arguments, dead_code)]
+    pub fn new(
+        source: String,
+        code: String,
+        include_obsolete: bool,
+        include_suppressible: bool,
+        labels: Vec<String>,
+        additional_labels: Vec<String>,
+        page_number: Option<u64>,
+        page_size: Option<u64>,
+    ) -> Self {
+        Self {
+            source,
+            code,
+            include_obsolete,
+            include_suppressible,
+            labels,
+            additional_labels,
+            page_number,
+            page_size,
+        }
+    }
+}
+
+/// Represents UMLS MCP server.
 #[derive(Clone)]
-pub(crate) struct UmlsServer {
+pub struct UmlsServer {
     config: Arc<Config>,
     client: Client,
 }
@@ -114,13 +163,27 @@ fn success<T: Serialize + ?Sized>(value: &T) -> CallToolResult {
 
 #[tool_router]
 impl UmlsServer {
-    pub(crate) fn new(config: Config, client: Client) -> Self {
+    /// Creates new [`UmlsServer`] object.
+    pub fn new(config: Config, client: Client) -> Self {
         Self {
             config: Arc::new(config),
             client,
         }
     }
 
+    /// Search UMLS concepts.
+    ///
+    /// It's MCP tool that allow retrieving UMLS concepts for given search arguments. On success the
+    /// method returns serialized JSON object. The object contains `results`, `page`, `page_size`,
+    /// `page_count`, `has_next`, `version`.
+    ///
+    /// The results is a array of JSON objects. Each object contains `cui`, `name, `root_source`.
+    ///
+    /// The `page` is the current page number, `page_size` represents possible outer bound of
+    /// content in the respective `results`. `page_count` is total number of page count. `has_next`
+    /// adds decision making capabilities whether to fetch the next page or not.
+    ///
+    /// The `version` is UMLS version in which the data is retrieved from.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -130,7 +193,10 @@ impl UmlsServer {
         ),
         description = "Search UMLS concepts by term. Returns one page of concept identifiers and names; use get_concept for details."
     )]
-    async fn search_concepts(&self, Parameters(args): Parameters<SearchArgs>) -> CallToolResult {
+    pub async fn search_concepts(
+        &self,
+        Parameters(args): Parameters<SearchArgs>,
+    ) -> CallToolResult {
         let Ok(term) = args.query.parse() else {
             return failure("query must not be empty");
         };
@@ -177,6 +243,12 @@ impl UmlsServer {
         )
     }
 
+    /// Retrieves concept information.
+    ///
+    /// It's MCP tool to retrieve UMLS concept information. On success method returns serialized
+    /// JSON object in text content block in call tool result. The JSON object contains `cui`, `name`,
+    /// `status`, `suppressible`, `atom_count`, `relation_count`, `date_added`,
+    /// `major_revision_date`, `semantic_types`, `version`.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -186,7 +258,7 @@ impl UmlsServer {
         ),
         description = "Retrieve UMLS concept details by CUI, including name, status, semantic types, and atom count."
     )]
-    async fn get_concept(&self, Parameters(args): Parameters<ConceptArgs>) -> CallToolResult {
+    pub async fn get_concept(&self, Parameters(args): Parameters<ConceptArgs>) -> CallToolResult {
         let Ok(cui) = Cui::new(&args.cui) else {
             return failure("cui must be C followed by seven digits");
         };
@@ -209,6 +281,10 @@ impl UmlsServer {
         )
     }
 
+    /// Retrieve UMLS atom information.
+    ///
+    /// It's MCP tool to retrieve UMLS Atom information. On success, the method return serialized
+    /// [`umls_client::dto::atom::AtomResponse`] object in text content block of call tool result.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -218,7 +294,10 @@ impl UmlsServer {
         ),
         description = "Retrieve UMLS atom details by AUI, including name, root source vocabulary, is suppressible and/or obsolete, term type and langauge."
     )]
-    async fn get_atom_info(&self, Parameters(args): Parameters<AtomInfoArgs>) -> CallToolResult {
+    pub async fn get_atom_info(
+        &self,
+        Parameters(args): Parameters<AtomInfoArgs>,
+    ) -> CallToolResult {
         let Ok(display_name) = args.aui.parse() else {
             return failure("AUI should not be empty");
         };
@@ -238,6 +317,22 @@ impl UmlsServer {
         success(&value)
     }
 
+    /// Retrieve concept atoms.
+    ///
+    /// This MCP tool to fetch data atoms related to a concept. On success, the method returns
+    /// tool result with serialized JSON text content block.
+    ///
+    /// The JSON object contains the following fields: `results`, `page`, `page_size`, `page_count`,
+    /// `has_next`, `version`.
+    ///
+    /// The `page` is a current page number. The `page_size` is maximum results each page can
+    /// contain. The `page_count` is the total number of pages. `has_next` indicates whether
+    /// another page is available.
+    ///
+    /// The `version` is UMLS version in which the data is retrieved from.
+    ///
+    /// The `results` is array of JSON objects. Each object contains following fields: `aui`,
+    /// `name`, `root_source`, `term_type`, `language`, `obsolete`, `suppressible`.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -247,7 +342,10 @@ impl UmlsServer {
         ),
         description = "Retrieve one page of source vocabulary atoms for a UMLS CUI, excluding obsolete and suppressible atoms."
     )]
-    async fn get_concept_atoms(&self, Parameters(args): Parameters<AtomArgs>) -> CallToolResult {
+    pub async fn get_concept_atoms(
+        &self,
+        Parameters(args): Parameters<AtomArgs>,
+    ) -> CallToolResult {
         let Ok(cui) = Cui::new(&args.cui) else {
             return failure("cui must be C followed by seven digits");
         };
@@ -280,6 +378,57 @@ impl UmlsServer {
         )
     }
 
+    /// Retrieve relations for given concept.
+    ///
+    /// This MCP tool to fetch the relations of a concept. On success, the method returns tool
+    /// result with serialized JSON text content block.
+    ///
+    /// The JSON is a array of JSON objects The object fields may very based on the class type.
+    /// When class type is `ConceptRelation` the JSON object contains following fields:
+    /// - ui: relation unique identifier
+    /// - suppressible: whether the respective object is suppressible or not.
+    /// - sourceUi: Source unique identifier if present.
+    /// - obsolete: whether the respective object is obsolete or not.
+    /// - sourceOriginated: whether respective object is source originated.
+    /// - rootSource: The root source vocabulary of the respective relationship.
+    /// - groupId: The group identifier where the relationship is belongs to if any.
+    /// - attributeCount: The number of attributes.
+    /// - relationLabel: UMLS relationship label.
+    /// - additionalRelationLabel: UMLS semantic relationship label.
+    /// - relatedId: The UMLS REST API url to get concept information.
+    /// - relatedIdName: The human readable name of the respective relatedId.
+    ///
+    /// When class type is `AtomRelation` the JSON object contains following fields:
+    /// - ui: relation unique identifier
+    /// - suppressible: whether the respective object is suppressible or not.
+    /// - sourceUi: Source unique identifier if present.
+    /// - obsolete: whether the respective object is obsolete or not.
+    /// - sourceOriginated: whether respective object is source originated.
+    /// - rootSource: The root source vocabulary of the respective relationship.
+    /// - groupId: The group identifier where the relationship is belongs to if any.
+    /// - attributeCount: The number of attributes.
+    /// - relatedFromId: The UMLS REST API url to get concept information.
+    /// - relatedFromIdName: The human readable name of the respective relatedFromId.
+    /// - relationLabel: UMLS relationship label.
+    /// - additionalRelationLabel: UMLS semantic relationship label.
+    /// - relatedId: The UMLS REST API url to get concept information.
+    /// - relatedIdName: The human readable name of the respective relatedId.
+    ///
+    /// When class type is `AtomClusterRelation` the JSON object contains following fields:
+    /// - ui: relation unique identifier
+    /// - suppressible: whether the respective object is suppressible or not.
+    /// - sourceUi: Source unique identifier if present.
+    /// - obsolete: whether the respective object is obsolete or not.
+    /// - sourceOriginated: whether respective object is source originated.
+    /// - rootSource: The root source vocabulary of the respective relationship.
+    /// - groupId: The group identifier where the relationship is belongs to if any.
+    /// - attributeCount: The number of attributes.
+    /// - relatedFromId: The UMLS REST API url to get concept information.
+    /// - relatedFromIdName: The human readable name of the respective relatedFromId.
+    /// - relationLabel: UMLS relationship label.
+    /// - additionalRelationLabel: UMLS semantic relationship label.
+    /// - relatedId: The UMLS REST API url to get concept information.
+    /// - relatedIdName: The human readable name of the respective relatedId.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -293,7 +442,7 @@ impl UmlsServer {
             suppressible, source vocabularies and optional page number and page number. If not specified \
             return default page size(25) and default page number(1)."
     )]
-    async fn get_concept_relations(
+    pub async fn get_concept_relations(
         &self,
         Parameters(args): Parameters<ConceptRelationArgs>,
     ) -> CallToolResult {
@@ -445,6 +594,11 @@ impl UmlsServer {
         success(&json_objects)
     }
 
+    /// Retrieve UMLS atom parents.
+    ///
+    /// This MCP tool fetch UMLS atom parents. The method is to fetch the atom's immediate parent.
+    /// On success, the method return tool result with serialized JSON text content block. The JSON
+    /// is a array of [`umls_client::dto::atom::AtomResponse`] objects.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -457,7 +611,7 @@ impl UmlsServer {
             is 25 page size and 1 page number. In return get the list of atom response with each atom's \
             suppressibility, obsolete, root source, term type language, name."
     )]
-    async fn get_atom_parents(
+    pub async fn get_atom_parents(
         &self,
         Parameters(args): Parameters<AtomParentsArgs>,
     ) -> CallToolResult {
@@ -487,6 +641,18 @@ impl UmlsServer {
         success(response.into_content().list())
     }
 
+    /// Retrieve source-asserted concept's immediate parents.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON is a array of JSON objects with following fields:
+    /// - ui: source-asserted unique identifier
+    /// - suppressible: whether the respective object is suppressible or not.
+    /// - obsolete: whether the respective object is obsolete or not.
+    /// - rootSource: The root source vocabulary of the respective source.
+    /// - atomCount: total number of atoms.
+    /// - cvMemberCount: Total number of content-view member count.
+    /// - name: Human readable name of respective object.
     #[tool(
         annotations(
             read_only_hint = true,
@@ -499,7 +665,7 @@ impl UmlsServer {
             In response the tool return a list of parenents with ui, name, root source vocabulary, \
             atom count, content view members count, obsolete and suppressible."
     )]
-    async fn get_source_asserted_concept_parents(
+    pub async fn get_source_asserted_concept_parents(
         &self,
         Parameters(args): Parameters<SourceAssertedParentArgs>,
     ) -> CallToolResult {
@@ -547,6 +713,140 @@ impl UmlsServer {
 
         success(&value)
     }
+
+    /// Retrieve source-asserted concept' relations.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON is a array of objects with following fields:
+    /// - ui: relation unique identifier
+    /// - suppressible: whether the respective object is suppressible or not.
+    /// - sourceUi: Source unique identifier if present.
+    /// - obsolete: whether the respective object is obsolete or not.
+    /// - sourceOriginated: whether respective object is source originated.
+    /// - rootSource: The root source vocabulary of the respective relationship.
+    /// - groupId: The group identifier where the relationship is belongs to if any.
+    /// - attributeCount: The number of attributes.
+    /// - relatedFromIdName: The human readable name of the respective relatedFromId.
+    /// - relationLabel: UMLS relationship label.
+    /// - additionalRelationLabel: UMLS semantic relationship label.
+    /// - relatedIdName: The human readable name of the respective relatedId.
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Get parents of source asserted concept or atoms. To get the requires source \
+            vocabulary with respective code. and optional batch parameters page size and page number. \
+            In response the tool return a list of parenents with ui, name, root source vocabulary, \
+            atom count, content view members count, obsolete and suppressible."
+    )]
+    pub async fn get_source_asserted_concept_relations(
+        &self,
+        Parameters(args): Parameters<SourceAssertedRelationArgs>,
+    ) -> CallToolResult {
+        let Ok(source) = args.source.parse() else {
+            return failure("Empty source vocabulary");
+        };
+
+        let Ok(code) = args.code.parse() else {
+            return failure("Empty code");
+        };
+
+        let (number, size) = match pagination(args.page_number, args.page_size) {
+            Ok(value) => value,
+            Err(message) => return failure(message),
+        };
+
+        let Ok(labels) = args
+            .labels
+            .iter()
+            .map(|x| x.parse::<DisplayName>())
+            .collect::<Result<Vec<DisplayName>, EmptyString>>()
+        else {
+            return failure("Empty relaiton lable.");
+        };
+
+        let Ok(additional_labels) = args
+            .additional_labels
+            .iter()
+            .map(|x| x.parse::<DisplayName>())
+            .collect::<Result<Vec<DisplayName>, EmptyString>>()
+        else {
+            return failure("Empty additional relationship label");
+        };
+
+        let source_concept = SourceConcept::new(source, code);
+
+        let mut builder = relation::config::Config::builder()
+            .target(source_concept)
+            .labels(labels)
+            .additional_labels(additional_labels);
+
+        if args.include_obsolete {
+            builder = builder.include_obsolete();
+        }
+
+        if args.include_suppressible {
+            builder = builder.include_suppressible();
+        }
+
+        let Ok(config) = builder.build() else {
+            return failure("Invalid relation configuration");
+        };
+        let batch = Batch::new(size, number, config);
+
+        let Ok(response) = Relation::<_, types::Source, _>::new(batch)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("HTTP request failed.");
+        };
+
+        let content = response.into_content();
+        let is_content_relation_is_atom_cluster_relation = content
+            .list()
+            .iter()
+            .all(|x| x.is_atom_cluster_relation_class_type());
+
+        if !is_content_relation_is_atom_cluster_relation {
+            return failure("Not all relations are atom cluster relation class type.");
+        }
+
+        let Ok(atom_cluster_relations) = content
+            .into_list()
+            .into_iter()
+            .map(|x| x.try_into_atom_cluster_relation())
+            .collect::<Result<Vec<AtomClusterRelation>, dto::relation::Error>>()
+        else {
+            return failure("Failed conversion to atom cluster relation");
+        };
+
+        let objects = atom_cluster_relations
+            .iter()
+            .map(|x| {
+                json!({
+                    "ui": x.ui(),
+                    "suppressible": x.suppressible(),
+                    "sourceUi": x.source_ui(),
+                    "obsolete": x.obsolete(),
+                    "sourceOriginated": x.source_originated(),
+                    "rootSource": x.root_source(),
+                    "groupId": x.group_id(),
+                    "attributeCount": x.attribute_count(),
+                    "relatedFromIdName": x.related_from_id_name(),
+                    "relationLabel": x.relation_label(),
+                    "additionalRelationLabel": x.additional_relation_label(),
+                    "relatedIdName": x.related_id_name()
+                })
+            })
+            .collect::<Vec<Value>>();
+
+        success(&objects)
+    }
 }
 
 #[tool_handler(
@@ -556,6 +856,7 @@ impl UmlsServer {
 )]
 impl rmcp::ServerHandler for UmlsServer {}
 
+/// FIXME: Move test to integration tests.
 #[cfg(test)]
 mod tests {
     use super::*;
