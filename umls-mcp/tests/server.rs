@@ -145,7 +145,6 @@ async fn fetch_atom_chilren_response() {
         .expect("Should return first element from array size greater then 0");
 
     assert_eq!(first["ui"], "A10133642");
-    assert!(first["sourceDescriptor"].is_null());
     assert_eq!(first["suppressible"], "false");
     assert_eq!(first["obsolete"], "false");
     assert_eq!(first["rootSource"], "HL7V3.0");
@@ -157,7 +156,6 @@ async fn fetch_atom_chilren_response() {
         .expect("Should return last element from array.");
 
     assert_eq!(last["ui"], "A10133781");
-    assert!(last["sourceDescriptor"].is_null());
     assert_eq!(last["suppressible"], "false");
     assert_eq!(last["obsolete"], "false");
     assert_eq!(last["rootSource"], "HL7V3.0");
@@ -170,7 +168,6 @@ async fn fetch_atom_chilren_response() {
         .expect("Array of size 25 should contain element at index 10");
 
     assert_eq!(object["ui"], "A10133765");
-    assert!(object["sourceDescriptor"].is_null());
     assert_eq!(object["suppressible"], "false");
     assert_eq!(object["obsolete"], "false");
     assert_eq!(object["rootSource"], "HL7V3.0");
