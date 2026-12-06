@@ -22,6 +22,7 @@ pub struct Args {
 
 /// Represents children errors.
 #[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
 pub enum Error {
     /// Represents AUI parser error.
     #[error("AUI parser error: {0}")]
