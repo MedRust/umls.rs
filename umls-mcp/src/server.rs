@@ -873,15 +873,19 @@ impl UmlsServer {
         description = "Get UMLS atom children for AUI and optional page size and page number.
 The default page size and number is 25 and 1 respectively. It requires atom unique identifier(AUI).
 The AUI 8 to 9 character long starts with 'A' and remaining digits. On success, the serialized
-JSON is array of objects each object contains following fields:
-- ui: atom unique identifier
-- sourceDescriptor: The source descriptor if not present return \"NONE\"
-- suppressible: whether the respective object is suppressible or not in string format.
-- obsolete: whether the respective object is obsolete or not in string format.
-- rootSource: The root source vocabulary of the respective relationship.
-- termType: A term type of respective object.
-- language: The language abbreviation of the respective object.
-- name: The human redable name of the respective ui."
+JSON object has following fields:
+- pageSize: The number of content in the page.
+- pageNumber: The current page number.
+- pageCount: The total number of page count.
+- result: A list of JSON objects with following fields:
+  - ui: atom unique identifier
+  - sourceDescriptor: The source descriptor if not present return \"NONE\"
+  - suppressible: whether the respective object is suppressible or not in string format.
+  - obsolete: whether the respective object is obsolete or not in string format.
+  - rootSource: The root source vocabulary of the respective relationship.
+  - termType: A term type of respective object.
+  - language: The language abbreviation of the respective object.
+  - name: The human redable name of the respective ui."
     )]
     pub async fn atom_children(
         &self,
