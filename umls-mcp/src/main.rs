@@ -1,11 +1,10 @@
 //! Stdio and HTTP entry point for the UMLS MCP server.
-mod http;
-mod server;
 
 use clap::{Parser, ValueEnum};
 use rmcp::{ServiceExt, transport::stdio};
 use std::{error::Error, net::SocketAddr, time::Duration};
 use umls_client::config::Config;
+use umls_mcp::{http, server};
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 enum Transport {

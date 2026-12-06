@@ -25,6 +25,8 @@ use umls_client::{
 };
 use umls_http::{WithoutClient, reqwest::Client};
 
+use crate::children;
+
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SearchArgs {
@@ -846,6 +848,56 @@ impl UmlsServer {
             .collect::<Vec<Value>>();
 
         success(&objects)
+    }
+
+    /// Retrieve UMLS atom children for given AUI.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON is a arrat of objects with following fields:
+    /// - ui: atom unique identifier
+    /// - sourceDescriptor: The source descriptor if not present return "NONE"
+    /// - suppressible: whether the respective object is suppressible or not in string format.
+    /// - obsolete: whether the respective object is obsolete or not in string format.
+    /// - rootSource: The root source vocabulary of the respective relationship.
+    /// - termType: A term type of respective object.
+    /// - language: The language abbreviation of the respective object.
+    /// - name: The human redable name of the respective ui.
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Get UMLS atom children for AUI and optional page size and page number.
+The default page size and number is 25 and 1 respectively. It requires atom unique identifier(AUI).
+The AUI 8 to 9 character long starts with 'A' and remaining digits. On success, the serialized
+JSON is array of objects each object contains following fields:
+- ui: atom unique identifier
+- sourceDescriptor: The source descriptor if not present return \"NONE\"
+- suppressible: whether the respective object is suppressible or not in string format.
+- obsolete: whether the respective object is obsolete or not in string format.
+- rootSource: The root source vocabulary of the respective relationship.
+- termType: A term type of respective object.
+- language: The language abbreviation of the respective object.
+- name: The human redable name of the respective ui."
+    )]
+    pub async fn atom_children(
+        &self,
+        Parameters(args): Parameters<children::Args>,
+    ) -> CallToolResult {
+        let Ok(config) = args.try_into() else {
+            return failure("Failed to pare atom children arguments");
+        };
+
+        let Ok(response) =
+            children::fetch_atom_children(self.client.clone(), &self.config, config).await
+        else {
+            return failure("Failed to atom children.");
+        };
+
+        success(&response)
     }
 }
 
