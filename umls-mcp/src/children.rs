@@ -16,9 +16,7 @@ use umls_util::{Content, Page};
 #[serde(deny_unknown_fields)]
 pub struct Args {
     aui: String,
-    /// One-based page number; defaults to 1.
     page: Option<u64>,
-    /// Results per page, from 1 to 100; defaults to 25.
     page_size: Option<u64>,
 }
 
