@@ -3,7 +3,7 @@
 use httpmock::MockServer;
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult};
 use serde_json::Value;
-use umls_client::config::Config;
+use umls_client::{config::Config, core::aui::Aui, dto::batch::Batch};
 use umls_mcp::server::{SourceAssertedRelationArgs, UmlsServer};
 
 fn body(result: CallToolResult) -> Value {
@@ -82,6 +82,98 @@ async fn return_source_asserted_concept_relations() {
     assert_eq!(first["relationLabel"], "RO");
     assert_eq!(first["additionalRelationLabel"], "has_answer");
     assert_eq!(first["relatedIdName"], "Not at all");
+
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn fetch_atom_chilren_response() {
+    let _ = env_logger::builder().is_test(true).try_init();
+
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+        .mock_async(|when, then| {
+            when.method("GET")
+                .path("/content/current/AUI/A10134087/children")
+                .header("ACCEPT", "application/json")
+                .query_param("apiKey", "secret-test-key")
+                .query_param("pageNumber", "1")
+                .query_param("pageSize", "25");
+
+            let body = include_str!("./fixtures/atom_children_page_1.json");
+            let body = serde_json::from_str::<serde_json::Value>(body).unwrap();
+
+            then.status(200)
+                .header("CONTENT-TYPE", "application/json")
+                .json_body(body);
+        })
+        .await;
+
+    let size = 25
+        .try_into()
+        .expect("Non zero value should be conver to NonZero<u64>.");
+    let number = 1
+        .try_into()
+        .expect("Non zero value should be conver to NonZero<u64>.");
+    let value = "A10134087"
+        .parse::<Aui>()
+        .expect("Valid AUI format should parse to Aui");
+    let args = Batch::new(size, number, value);
+    let args = args.into();
+
+    let result = server(&mock_server.base_url())
+        .atom_children(Parameters(args))
+        .await;
+
+    let body = body(result);
+
+    assert!(body.is_object());
+
+    assert_eq!(body["pageSize"], 25);
+    assert_eq!(body["pageNumber"], 1);
+    assert_eq!(body["pageCount"], 5);
+    assert!(body["result"].is_array());
+
+    let array = body["result"]
+        .as_array()
+        .expect("Should return array when is_array is true");
+    assert!(!array.is_empty());
+    assert_eq!(array.len(), 25);
+
+    let first = array
+        .first()
+        .expect("Should return first element from array size greater then 0");
+
+    assert_eq!(first["ui"], "A10133642");
+    assert_eq!(first["suppressible"], "false");
+    assert_eq!(first["obsolete"], "false");
+    assert_eq!(first["rootSource"], "HL7V3.0");
+    assert_eq!(first["language"], "ENG");
+    assert_eq!(first["name"], "CecostomyRoute");
+
+    let last = array
+        .last()
+        .expect("Should return last element from array.");
+
+    assert_eq!(last["ui"], "A10133781");
+    assert_eq!(last["suppressible"], "false");
+    assert_eq!(last["obsolete"], "false");
+    assert_eq!(last["rootSource"], "HL7V3.0");
+    assert_eq!(last["termType"], "PT");
+    assert_eq!(last["language"], "ENG");
+    assert_eq!(last["name"], "IntracisternalRoute");
+
+    let object = array
+        .get(10)
+        .expect("Array of size 25 should contain element at index 10");
+
+    assert_eq!(object["ui"], "A10133765");
+    assert_eq!(object["suppressible"], "false");
+    assert_eq!(object["obsolete"], "false");
+    assert_eq!(object["rootSource"], "HL7V3.0");
+    assert_eq!(object["termType"], "PT");
+    assert_eq!(object["language"], "ENG");
+    assert_eq!(object["name"], "InterameningealRoute");
 
     mock.assert_async().await;
 }

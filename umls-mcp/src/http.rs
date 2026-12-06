@@ -9,11 +9,8 @@ use tokio_util::sync::CancellationToken;
 
 use crate::server::UmlsServer;
 
-pub(crate) fn router(
-    server: UmlsServer,
-    address: SocketAddr,
-    cancellation: CancellationToken,
-) -> Router {
+/// Constructs the Axum Router for serving the UMLS MCP server over HTTP.
+pub fn router(server: UmlsServer, address: SocketAddr, cancellation: CancellationToken) -> Router {
     let config = StreamableHttpServerConfig::default()
         .with_cancellation_token(cancellation)
         .with_allowed_hosts([
@@ -76,7 +73,7 @@ mod tests {
             let transport = StreamableHttpClientTransport::from_uri(url);
             let client = ().serve(transport).await.unwrap();
             let tools = client.list_all_tools().await.unwrap();
-            assert_eq!(tools.len(), 8);
+            assert_eq!(tools.len(), 9);
             let response = client
                 .call_tool(
                     CallToolRequestParams::new("get_concept")
