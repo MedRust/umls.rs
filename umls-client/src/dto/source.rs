@@ -2,6 +2,9 @@ use crate::dto::serde::umls_string_url_to_relation;
 use serde::{Deserialize, Serialize};
 use umls_http::WithoutClient;
 
+#[cfg(feature = "schemars")]
+use schemars::JsonSchema;
+
 use crate::{dto::display_name::DisplayName, relation, types};
 
 /// A source-asserted concept or atom cluster defined by a source vocabulary (such as SNOMED CT or MeSH).
@@ -89,7 +92,8 @@ impl SourceAtomCluster {
 }
 
 /// A source-asserted concept identified by its source vocabulary and code.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct SourceConcept {
     source: DisplayName,
     code: DisplayName,

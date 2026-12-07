@@ -5,7 +5,7 @@ use std::num::TryFromIntError;
 use secrecy::ExposeSecret;
 use umls_client::{
     core::aui::Aui,
-    dto::{self, atom::AtomResponse, batch::Batch, source::SourceConcept},
+    dto::{atom::AtomResponse, batch::Batch, source::SourceConcept},
 };
 use umls_util::{Content, Page};
 
@@ -82,6 +82,49 @@ pub async fn fetch_atom_children(
         .finish();
 
     let response = client.fetch_page_content::<_, AtomResponse>(url).await?;
+
+    Ok(response)
+}
+
+/// Retrieve UMLS source-asserted concept children.
+pub async fn fetch_source_concept_children(
+    client: umls_http::reqwest::Client,
+    umls_config: &umls_client::config::Config,
+    source_concept: SourceConcept,
+) -> Result<serde_json::Value, Error> {
+    let config = Batch::new(25.try_into()?, 1.try_into()?, source_concept);
+    fetch_source_concept_children_in_batches(client, umls_config, config)
+        .await
+        .map(|x| x.into_content())
+}
+
+/// Retrieve UMLS source-asserted concept children.
+pub async fn fetch_source_concept_children_in_batches(
+    client: umls_http::reqwest::Client,
+    umls_config: &umls_client::config::Config,
+    config: Batch<SourceConcept>,
+) -> Result<Page<serde_json::Value>, Error> {
+    let mut url = umls_config.base_url().clone();
+
+    url.path_segments_mut()
+        .map_err(|_| Error::CannotBeABase)?
+        .pop_if_empty()
+        .push("content")
+        .push(&umls_config.version().as_str())
+        .push("source")
+        .push(config.value().source().as_str())
+        .push(config.value().code().as_str())
+        .push("children");
+
+    url.query_pairs_mut()
+        .append_pair("apiKey", umls_config.api_key().expose_secret())
+        .append_pair("pageSize", &config.size().get().to_string())
+        .append_pair("pageNumber", &config.number().get().to_string())
+        .finish();
+
+    let result = client.fetch_page::<_, serde_json::Value>(url).await;
+
+    let response = result?;
 
     Ok(response)
 }
