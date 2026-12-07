@@ -25,7 +25,7 @@ tokio = { version = "1", features = [
   "signal",
 ] }
 reqwest = "0.13"
-umls-client = { path = "../umls-client", features = ["reqwest"] }
+umls-client = { path = "../umls-client", features = ["reqwest", "schemars"] }
 umls-http = { path = "../umls-http", features = ["reqwest"] }
 env_logger = "0.11.12"
 umls-util = { path = "../umls-util", version = "0.1.0" }

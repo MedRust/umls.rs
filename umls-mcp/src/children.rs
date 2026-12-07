@@ -2,23 +2,12 @@
 
 use std::num::TryFromIntError;
 
-use rmcp::schemars;
 use secrecy::ExposeSecret;
-use serde::Deserialize;
 use umls_client::{
     core::aui::Aui,
-    dto::{atom::AtomResponse, batch::Batch},
+    dto::{self, atom::AtomResponse, batch::Batch, source::SourceConcept},
 };
 use umls_util::{Content, Page};
-
-/// Represents
-#[derive(Debug, Deserialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Args {
-    aui: String,
-    page: Option<u64>,
-    page_size: Option<u64>,
-}
 
 /// Represents children errors.
 #[derive(Debug, thiserror::Error)]
@@ -66,27 +55,6 @@ impl From<umls_http::reqwest::Error> for Error {
 impl From<url::ParseError> for Error {
     fn from(value: url::ParseError) -> Self {
         Error::Url(value)
-    }
-}
-
-impl TryFrom<Args> for Batch<Aui> {
-    type Error = Error;
-
-    fn try_from(value: Args) -> Result<Self, Self::Error> {
-        let aui = value.aui.parse::<Aui>()?;
-        let page_number = value.page.unwrap_or(1).try_into()?;
-        let page_size = value.page_size.unwrap_or(25).try_into()?;
-        Ok(Batch::new(page_size, page_number, aui))
-    }
-}
-
-impl From<Batch<Aui>> for Args {
-    fn from(value: Batch<Aui>) -> Self {
-        Args {
-            aui: value.value().as_str().to_string(),
-            page: Some(value.number().get()),
-            page_size: Some(value.size().get()),
-        }
     }
 }
 

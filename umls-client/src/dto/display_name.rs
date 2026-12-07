@@ -1,5 +1,8 @@
 use std::str::FromStr;
 
+#[cfg(feature = "schemars")]
+use schemars::json_schema;
+
 #[derive(Debug, thiserror::Error)]
 #[error("Empty string error")]
 /// Indicates that a textual value was empty after trimming whitespace.
@@ -120,5 +123,18 @@ impl serde::Serialize for DisplayName {
         S: serde::Serializer,
     {
         self.as_str().serialize(serializer)
+    }
+}
+
+#[cfg(feature = "schemars")]
+impl schemars::JsonSchema for DisplayName {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "string".into()
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        json_schema!({
+            "type": "string"
+        })
     }
 }

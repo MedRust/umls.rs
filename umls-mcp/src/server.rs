@@ -891,16 +891,9 @@ JSON object has following fields:
   - language: The language abbreviation of the respective object.
   - name: The human redable name of the respective ui."
     )]
-    pub async fn atom_children(
-        &self,
-        Parameters(args): Parameters<children::Args>,
-    ) -> CallToolResult {
-        let Ok(config) = args.try_into() else {
-            return failure("Failed to pare atom children arguments");
-        };
-
+    pub async fn atom_children(&self, Parameters(args): Parameters<Batch<Aui>>) -> CallToolResult {
         let Ok(response) =
-            children::fetch_atom_children(self.client.clone(), &self.config, config).await
+            children::fetch_atom_children(self.client.clone(), &self.config, args).await
         else {
             return failure("Failed to atom children.");
         };
