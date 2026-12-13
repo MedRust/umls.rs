@@ -1,4 +1,7 @@
-use crate::dto::serde::umls_string_url_to_relation;
+use crate::{
+    children,
+    dto::serde::{umls_string_url_to_children, umls_string_url_to_relation},
+};
 use serde::{Deserialize, Serialize};
 use umls_http::WithoutClient;
 
@@ -23,6 +26,9 @@ pub struct SourceAtomCluster {
 
     #[serde(with = "umls_string_url_to_relation", default)]
     relations: Option<relation::Relation<WithoutClient, types::Source, url::Url>>,
+
+    #[serde(with = "umls_string_url_to_children", default)]
+    children: Option<children::Children<WithoutClient, types::Source, url::Url>>,
 }
 
 impl SourceAtomCluster {
@@ -37,6 +43,7 @@ impl SourceAtomCluster {
         atom_count: u64,
         cv_member_count: u64,
         relations: Option<relation::Relation<WithoutClient, types::Source, url::Url>>,
+        children: Option<children::Children<WithoutClient, types::Source, url::Url>>,
     ) -> Self {
         Self {
             ui,
@@ -47,6 +54,7 @@ impl SourceAtomCluster {
             atom_count,
             cv_member_count,
             relations,
+            children,
         }
     }
 
@@ -89,6 +97,11 @@ impl SourceAtomCluster {
     pub fn relations(&self) -> Option<&relation::Relation<WithoutClient, types::Source, url::Url>> {
         self.relations.as_ref()
     }
+
+    /// Returns children client.
+    pub fn children(&self) -> Option<&children::Children<WithoutClient, types::Source, url::Url>> {
+        self.children.as_ref()
+    }
 }
 
 /// A source-asserted concept identified by its source vocabulary and code.
@@ -121,17 +134,24 @@ mod test {
 
     use serde_json::json;
 
-    use crate::relation::Relation;
+    use crate::{children::Children, relation::Relation};
 
     use super::*;
 
     #[test]
     fn serialize_source_concept_infomation() {
-        let url: url::Url =
+        let relation_url: url::Url =
             "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
                 .parse()
                 .unwrap();
-        let relations = Relation::<_, types::Source, _>::new(url);
+        let relations = Relation::<_, types::Source, _>::new(relation_url);
+
+        let children_url: url::Url =
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+                .parse()
+                .unwrap();
+        let children = Children::<_, types::Source, _>::new(children_url);
+
         let object = SourceAtomCluster::new(
             "9468002".try_into().unwrap(),
             "Closed fracture of carpal bone".try_into().unwrap(),
@@ -141,6 +161,7 @@ mod test {
             8,
             0,
             Some(relations),
+            Some(children),
         );
 
         let value = serde_json::to_value(object).unwrap();
@@ -155,6 +176,10 @@ mod test {
             value["relations"],
             "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
         );
+        assert_eq!(
+            value["children"],
+            "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+        );
     }
 
     #[test]
@@ -168,6 +193,7 @@ mod test {
             8,
             0,
             None,
+            None,
         );
 
         let value = serde_json::to_value(object).unwrap();
@@ -179,6 +205,7 @@ mod test {
         assert_eq!(value["cVMemberCount"], 0);
         assert_eq!(value["name"], "Closed fracture of carpal bone");
         assert_eq!(value["relations"], "NONE");
+        assert_eq!(value["children"], "NONE");
     }
 
     #[test]
@@ -191,6 +218,7 @@ mod test {
             "atomCount": 8,
             "cVMemberCount": 0,
             "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
+            "children": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children",
             "name": "Closed fracture of carpal bone"
         });
 
@@ -208,6 +236,12 @@ mod test {
                 "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
             )
         );
+        assert_eq!(
+            object.children().map(|x| x.value().as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+            )
+        );
     }
 
     #[test]
@@ -220,6 +254,7 @@ mod test {
             "atomCount": 8,
             "cVMemberCount": 0,
             "relations": "NONE",
+            "children": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children",
             "name": "Closed fracture of carpal bone"
         });
 
@@ -232,5 +267,42 @@ mod test {
         assert_eq!(object.cv_member_count(), 0);
         assert_eq!(object.name().as_str(), "Closed fracture of carpal bone");
         assert!(object.relations().is_none());
+        assert_eq!(
+            object.children().map(|x| x.value().as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+            )
+        );
+    }
+
+    #[test]
+    fn deserialize_json_to_source_atom_cluster_without_children() {
+        let json_value = json!({
+            "ui": "9468002",
+            "suppressible": false,
+            "obsolete": false,
+            "rootSource": "SNOMEDCT_US",
+            "atomCount": 8,
+            "cVMemberCount": 0,
+            "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
+            "children": "NONE",
+            "name": "Closed fracture of carpal bone"
+        });
+
+        let object = serde_json::from_value::<SourceAtomCluster>(json_value).unwrap();
+        assert_eq!(object.ui().as_str(), "9468002");
+        assert!(!object.suppressible());
+        assert!(!object.obsolete());
+        assert_eq!(object.root_source().as_str(), "SNOMEDCT_US");
+        assert_eq!(object.atom_count(), 8);
+        assert_eq!(object.cv_member_count(), 0);
+        assert_eq!(object.name().as_str(), "Closed fracture of carpal bone");
+        assert_eq!(
+            object.relations().map(|x| x.value().as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+            )
+        );
+        assert!(object.children().is_none());
     }
 }

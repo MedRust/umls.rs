@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::{num::NonZeroU64, sync::Arc};
 use umls_client::{
     atom,
+    children::Children,
     config::Config,
     core::{aui::Aui, cui::Cui},
     dto::{
@@ -23,12 +24,7 @@ use umls_client::{
     relation::{self, Relation},
     search, types,
 };
-use umls_http::{
-    WithoutClient,
-    reqwest::{Client, ClientError},
-};
-
-use crate::children;
+use umls_http::{WithoutClient, reqwest::Client};
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -133,25 +129,6 @@ impl SourceAssertedRelationArgs {
             page_number,
             page_size,
         }
-    }
-}
-
-fn children_error_to_tool_call_result(error: children::Error) -> CallToolResult {
-    match error {
-        children::Error::Client(ClientError::NotFound(s)) => failure(&s),
-        other => {
-            let message = format!("Internal Error: {}", other);
-            failure(&message)
-        }
-    }
-}
-
-fn children_result_to_call_tool_result<T: Serialize>(
-    result: Result<T, children::Error>,
-) -> CallToolResult {
-    match result {
-        Ok(response) => success(&response),
-        Err(error) => children_error_to_tool_call_result(error),
     }
 }
 
@@ -896,10 +873,9 @@ impl UmlsServer {
             idempotent_hint = true,
             open_world_hint = true
         ),
-        description = "Get UMLS atom children for AUI and optional page size and page number.
-The default page size and number is 25 and 1 respectively. It requires atom unique identifier(AUI).
-The AUI 8 to 9 character long starts with 'A' and remaining digits. On success, the serialized
-JSON object has following fields:
+        description = "Get UMLS atom children for AUI, page size and page number.
+It requires atom unique identifier(AUI). The AUI 8 to 9 character long starts with 'A' and
+remaining digits. On success, the serialized JSON object has following fields:
 - pageSize: The number of content in the page.
 - pageNumber: The current page number.
 - pageCount: The total number of page count.
@@ -914,13 +890,15 @@ JSON object has following fields:
   - name: The human redable name of the respective ui."
     )]
     pub async fn atom_children(&self, Parameters(args): Parameters<Batch<Aui>>) -> CallToolResult {
-        let Ok(response) =
-            children::fetch_atom_children(self.client.clone(), &self.config, args).await
+        let Ok(response) = Children::<_, types::Atom, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
         else {
-            return failure("Failed to atom children.");
+            return failure("Failed to fetch the atom children");
         };
 
-        success(&response)
+        success(response.body())
     }
 
     /// Retrieves UMLS childen for given source concept.
@@ -930,11 +908,11 @@ JSON object has following fields:
     /// The serialized JSON is list of object with following fields:
     /// - ui: Source unique identifier
     /// - name: Non-empty human readable name of respective ui.
-    /// - root_source: The source vocabulary name which the ui belongs to.
+    /// - rootSource: The source vocabulary name which the ui belongs to.
     /// - suppressible: Indicate the respective ui is suppressible.
     /// - obsolete: Indicate the respective ui is obsolete.
-    /// - atom_count: Total number of atoms for respective ui.
-    /// - cv_member_count: Total number of content view member count.
+    /// - atomCount: Total number of atoms for respective ui.
+    /// - cvMemberCount: Total number of content view member count.
     /// - relations: The source-asserted relations url (without any query parameters).
     #[tool(
         annotations(
@@ -948,21 +926,26 @@ and number is 25 and 1 respectively. On success return serialized JSON list of o
 fields:
 - ui: Source unique identifier
 - name: Non-empty human readable name of respective ui.
-- root_source: The source vocabulary name which the ui belongs to.
+- rootSource: The source vocabulary name which the ui belongs to.
 - suppressible: Indicate the respective ui is suppressible.
 - obsolete: Indicate the respective ui is obsolete.
-- atom_count: Total number of atoms for respective ui.
-- cv_member_count: Total number of content view member count.
+- atomCount: Total number of atoms for respective ui.
+- cvMemberCount: Total number of content view member count.
 - relations: The source-asserted relations url (without any query parameters)."
     )]
     pub async fn source_asserted_concept_children(
         &self,
         Parameters(args): Parameters<SourceConcept>,
     ) -> CallToolResult {
-        let result =
-            children::fetch_source_concept_children(self.client.clone(), &self.config, args).await;
+        let Ok(response) = Children::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed fetch to source concept response.");
+        };
 
-        children_result_to_call_tool_result(result)
+        success(&response.into_content())
     }
 
     /// Retrieves UMLS childen for given source concept.
@@ -1008,14 +991,15 @@ success return serialized JSON object with following fields:
         &self,
         Parameters(args): Parameters<Batch<SourceConcept>>,
     ) -> CallToolResult {
-        let result = children::fetch_source_concept_children_in_batches(
-            self.client.clone(),
-            &self.config,
-            args,
-        )
-        .await;
+        let Ok(response) = Children::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch source-asserted concept children.");
+        };
 
-        children_result_to_call_tool_result(result)
+        success(response.body())
     }
 }
 

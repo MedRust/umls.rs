@@ -201,6 +201,21 @@ impl<T, C> Response<T, C> {
     pub fn new(body: T, client: C) -> Self {
         Self { body, client }
     }
+
+    /// Returns body.
+    pub fn body(&self) -> &T {
+        &self.body
+    }
+
+    /// Returns client.
+    pub fn client(&self) -> &C {
+        &self.client
+    }
+
+    /// Consumes self and return body.
+    pub fn into_body(self) -> T {
+        self.body
+    }
 }
 
 #[cfg(feature = "reqwest")]

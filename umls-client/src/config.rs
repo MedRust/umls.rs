@@ -78,6 +78,11 @@ impl Config {
         crate::core::url::Search::new(self, value)
     }
 
+    /// Returns children url builder.
+    pub fn children_url<'a, T, V>(&'a self, value: V) -> crate::core::url::Children<'a, T, V> {
+        crate::core::url::Children::new(self, value)
+    }
+
     /// Injects the API key query parameter into an existing endpoint URL if not already present.
     ///
     /// # Example
@@ -141,6 +146,14 @@ impl Config {
         url: &'a Url,
     ) -> crate::core::url::validator::Parent<'a, T> {
         crate::core::url::validator::Parent::new(self, url)
+    }
+
+    /// Returns children url validator object.
+    pub fn children_url_validator<'a, T>(
+        &'a self,
+        url: &'a Url,
+    ) -> crate::core::url::validator::Children<'a, T> {
+        crate::core::url::validator::Children::new(self, url)
     }
 }
 

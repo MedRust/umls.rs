@@ -40,7 +40,6 @@ use crate::{
 #[cfg(feature = "reqwest")]
 use crate::{dto::batch, relation};
 
-#[cfg(feature = "reqwest")]
 use crate::dto::source::SourceConcept;
 
 use crate::dto::batch::Batch;
@@ -1008,14 +1007,119 @@ impl<'a>
     }
 }
 
+/// Represents UMLS children url builder.
+pub struct Children<'a, T, V> {
+    _type: PhantomData<T>,
+    config: &'a Config,
+    value: V,
+}
+
+impl<'a, T, V> Children<'a, T, V> {
+    /// Returns new instance of [`Children`].
+    pub fn new(config: &'a Config, value: V) -> Self {
+        Self {
+            _type: PhantomData,
+            config,
+            value,
+        }
+    }
+
+    /// Returns UMLS configuration.
+    pub fn config(&self) -> &'a Config {
+        self.config
+    }
+
+    /// Returns a value.
+    pub fn value(&self) -> &V {
+        &self.value
+    }
+}
+
+impl<'a> Children<'a, types::Atom, &Batch<Aui>> {
+    /// Returns a atom children url.
+    ///
+    /// # Panic
+    /// The method panic when [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&self.config().version().as_str())
+            .push("AUI")
+            .push(self.value().value().as_str())
+            .push("children");
+
+        url.query_pairs_mut()
+            .append_pair("pageSize", &self.value().size().get().to_string())
+            .append_pair("pageNumber", &self.value().number().get().to_string())
+            .finish();
+
+        url
+    }
+}
+
+impl<'a> Children<'a, types::Atom, &Aui> {
+    /// Returns a atom children url.
+    pub fn url(&self) -> url::Url {
+        let batch = Batch::new(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_NUMBER, self.value.clone());
+        Children::<types::Atom, _>::new(self.config(), &batch).url()
+    }
+}
+
+impl<'a> Children<'a, types::Source, &SourceConcept> {
+    /// Returns UMLS source-asserted children url.
+    ///
+    /// The query size and number should be is set to [`DEFAULT_PAGE_SIZE`] and
+    /// [`DEFAULT_PAGE_NUMBER`].
+    ///
+    /// # Panic
+    /// The method panic when [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let batch = Batch::new(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_NUMBER, self.value.clone());
+        Children::<types::Source, _>::new(self.config(), &batch).url()
+    }
+}
+
+impl<'a> Children<'a, types::Source, &Batch<SourceConcept>> {
+    /// Returns UMLS source-asserted children url.
+    ///
+    /// # Panic
+    /// The method panic when [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&self.config().version().as_str())
+            .push("source")
+            .push(self.value().value().source().as_str())
+            .push(self.value().value().code().as_str())
+            .push("children");
+
+        url.query_pairs_mut()
+            .append_pair("pageSize", &self.value().size().to_string())
+            .append_pair("pageNumber", &self.value().number().to_string())
+            .finish();
+
+        url
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
+    use super::*;
     use std::borrow::Cow;
 
     use crate::{
         atom, config,
-        core::{aui, cui, url::Definition},
+        core::{
+            aui::{self, Aui},
+            cui,
+        },
         definition,
         dto::batch::Batch,
     };
@@ -1909,6 +2013,211 @@ mod tests {
         assert_eq!(
             query.next(),
             Some((Cow::Borrowed("apiKey"), Cow::Borrowed("some_api_key")))
+        );
+    }
+
+    #[test]
+    fn generate_atom_children_url() {
+        let value = "A10134087"
+            .parse::<Aui>()
+            .expect("Valid AUI format should parse to `Aui` object");
+
+        let size = 25
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`");
+        let number = 1
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`.");
+        let batch = Batch::new(size, number, value);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::new(&config, &batch).url();
+
+        assert_eq!(url.path(), "/rest/content/current/AUI/A10134087/children");
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("25")))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("1")))
+        );
+    }
+
+    #[test]
+    fn generate_atom_children_url_with_diferrent_umls_version() {
+        let value = "A10134087"
+            .parse::<Aui>()
+            .expect("Valid AUI format should parse to `Aui` object");
+
+        let size = 25
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`");
+        let number = 1
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`.");
+        let batch = Batch::new(size, number, value);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let version = config::Version::Release {
+            year: 2025,
+            kind: config::ReleaseType::AA,
+        };
+        let config = config::Config::builder("some_api_key").version(version).base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::new(&config, &batch).url();
+
+        assert_eq!(url.path(), "/rest/content/2025AA/AUI/A10134087/children");
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("25")))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("1")))
+        );
+    }
+
+    #[test]
+    fn generate_atom_children_url_with_max_page_size() {
+        let value = "A10134087"
+            .parse::<Aui>()
+            .expect("Valid AUI format should parse to `Aui` object");
+
+        let size = u64::MAX
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`");
+        let number = 1
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`.");
+        let batch = Batch::new(size, number, value);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::new(&config, &batch).url();
+
+        assert_eq!(url.path(), "/rest/content/current/AUI/A10134087/children");
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((
+                Cow::Borrowed("pageSize"),
+                Cow::Borrowed("18446744073709551615")
+            ))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("1")))
+        );
+    }
+
+    #[test]
+    fn generate_atom_children_with_max_page_number() {
+        let value = "A10134087"
+            .parse::<Aui>()
+            .expect("Valid AUI format should parse to `Aui` object");
+
+        let size = 25
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`");
+        let number = u64::MAX
+            .try_into()
+            .expect("Non-zero value should be converted to `NonZeroU64`.");
+        let batch = Batch::new(size, number, value);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::new(&config, &batch).url();
+
+        assert_eq!(url.path(), "/rest/content/current/AUI/A10134087/children");
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("25")))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((
+                Cow::Borrowed("pageNumber"),
+                Cow::Borrowed("18446744073709551615")
+            ))
+        );
+    }
+
+    #[test]
+    fn generate_source_asserted_url_using_source_concept() {
+        let source = "SNOMEDCT_US"
+            .parse()
+            .expect("Non-empty string should be parsed to DisplayName");
+        let code = "9468002"
+            .parse()
+            .expect("Non-empty string should be parsed to DisplayName");
+        let source_concept = SourceConcept::new(source, code);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::<types::Source, _>::new(&config, &source_concept).url();
+        assert_eq!(
+            url.path(),
+            "/rest/content/current/source/SNOMEDCT_US/9468002/children"
+        );
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("25")))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("1")))
+        );
+    }
+
+    #[test]
+    fn generate_source_asserted_url_using_batch_source_concept() {
+        let source = "SNOMEDCT_US"
+            .parse()
+            .expect("Non-empty string should be parsed to DisplayName");
+        let code = "9468002"
+            .parse()
+            .expect("Non-empty string should be parsed to DisplayName");
+        let source_concept = SourceConcept::new(source, code);
+        let size = 10
+            .try_into()
+            .expect("Non-zero value should be converted to NonZeroU64");
+        let number = 80
+            .try_into()
+            .expect("Non-zero value should be converted to NonZeroU64");
+        let batch = Batch::new(size, number, source_concept);
+
+        let base_url = "http://localhost:8080/rest".parse().unwrap();
+        let config = config::Config::builder("some_api_key").base_url(base_url).build().expect("The non empty api key and valid base url withd default values should be able to build `Config` object.");
+
+        let url = Children::<types::Source, _>::new(&config, &batch).url();
+        assert_eq!(
+            url.path(),
+            "/rest/content/current/source/SNOMEDCT_US/9468002/children"
+        );
+
+        let mut pair = url.query_pairs();
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageSize"), Cow::Borrowed("10")))
+        );
+        assert_eq!(
+            pair.next(),
+            Some((Cow::Borrowed("pageNumber"), Cow::Borrowed("80")))
         );
     }
 }

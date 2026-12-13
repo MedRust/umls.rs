@@ -249,7 +249,7 @@ async fn fetch_source_concept_children() {
 
     let element = objects
         .get(6)
-        .expect("The list 14 elements should return element at index 5");
+        .expect("The list 14 elements should return element at index 6");
 
     assert_eq!(element["ui"], "37633006");
     assert_eq!(element["suppressible"], false);

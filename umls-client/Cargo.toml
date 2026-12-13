@@ -74,3 +74,21 @@ required-features = ["reqwest"]
 [[example]]
 name = "get_source_concept_info_using_source_concept"
 required-features = ["reqwest"]
+
+
+[[example]]
+name = "fetch_atom_children"
+required-features = ["reqwest"]
+
+
+[[example]]
+name = "fetch_source_concept_children"
+required-features = ["reqwest"]
+
+[[example]]
+name = "multiple_page_atom_children"
+required-features = ["reqwest"]
+
+[[example]]
+name = "multiple_page_source_asserted_children"
+required-features = ["reqwest"]

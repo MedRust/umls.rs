@@ -3,9 +3,6 @@
 //! Provides tools for LLMs to search concepts, retrieve concept and atom details,
 //! and navigate relationships and parent hierarchies.
 
-/// Encapsulates the apis to retrieve UMLS atom children information.
-pub mod children;
-
 /// Streamable HTTP routing and transport configuration.
 pub mod http;
 
