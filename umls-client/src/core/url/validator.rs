@@ -11,6 +11,7 @@
 //! - [`Config::definition_url_validator`]
 //! - [`Config::relation_url_validator`]
 //! - [`Config::parent_url_validator`]
+//! - [`Config::children_url_validator`]
 //!
 //! # Example
 //!
@@ -149,6 +150,14 @@ impl<'a> Validator<'a> {
             .static_text_check("source")?
             .non_empty_check()?
             .non_empty_check()
+    }
+
+    fn atom_url_validator(base_url: &'a Url, url: &'a Url) -> Result<Self, Error> {
+        Validator::try_validation_against_base_url(base_url, url)?
+            .static_text_check("content")?
+            .umls_version_check()?
+            .static_text_check("AUI")?
+            .aui_check()
     }
 
     fn finish(self) -> Result<(), Error> {
@@ -522,10 +531,77 @@ impl<'a> Parent<'a, types::Atom> {
     }
 }
 
+/// Represents children url validator.
+pub struct Children<'a, T> {
+    config: &'a Config,
+    url: &'a Url,
+    _type: PhantomData<T>,
+}
+
+impl<'a, T> Children<'a, T> {
+    /// Create new [`Children`] object.
+    pub fn new(config: &'a Config, url: &'a Url) -> Self {
+        Self {
+            config,
+            url,
+            _type: PhantomData,
+        }
+    }
+
+    /// Returns configuration.
+    pub fn config(&self) -> &'a Config {
+        self.config
+    }
+
+    /// Returns url.
+    pub fn url(&self) -> &'a Url {
+        self.url
+    }
+}
+
+impl<'a> Children<'a, types::Atom> {
+    /// Validate atom children url.
+    ///
+    /// The method validate against the base url.
+    ///
+    /// # Errors
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::Aui`] - Invalid AUI format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::atom_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("children")?
+            .finish()
+    }
+}
+
+impl<'a> Children<'a, types::Source> {
+    /// Validate source-asserted concept children url.
+    ///
+    /// The method validate against the base url.
+    ///
+    /// # Errors
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::source_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("children")?
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
-    use crate::config;
+    use crate::{config, core::aui};
 
     use super::*;
 
@@ -991,5 +1067,151 @@ mod tests {
         let result = Info::<types::Source>::new(&config, &url).validate();
         assert!(result.is_err());
         assert!(matches!(result, Err(Error::Incomplete)));
+    }
+
+    #[test]
+    fn validate_atom_children_url() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhost:8080/rest/content/current/AUI/A10134087/children");
+        Children::<types::Atom>::new(&config, &url)
+            .validate()
+            .expect("The valid children url path should be validate successfully.");
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_invalid_aui_format() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhost:8080/rest/content/current/AUI/9468002/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(
+            result,
+            Err(Error::Aui(aui::Error::InvalidFormat(_)))
+        ));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_invalid_umls_version_format() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhost:8080/rest/content/2018/AUI/A10134087/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::Version(_))));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_mismatch_scheme() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url =
+            url_from_str("https://localhost:8080/rest/content/current/AUI/A10134087/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchScheme)));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_mismatch_host() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhos:8080/rest/content/current/AUI/A10134087/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchHost)));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_mismatch_port() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhost:80/rest/content/current/AUI/A10134087/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchPort)));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_cannot_be_a_base() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("data:text/plain,Stuff");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::CannotBeABase)));
+    }
+
+    #[test]
+    fn rejects_atom_children_url_on_invalid_path() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("http://localhost:8080/rest//current/AUI/A10134087/children");
+        let result = Children::<types::Atom>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::InvalidPath)));
+    }
+
+    #[test]
+    fn validate_source_asserted_children_url() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str(
+            "http://localhost:8080/rest/content/current/source/SNOMEDCT_US/9468002/children",
+        );
+        Children::<types::Source>::new(&config, &url)
+            .validate()
+            .expect("The valid children url path should be validate successfully.");
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_empty_source() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url =
+            url_from_str("http://localhost:8080/rest/content/current/source//9468002/children");
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::InvalidPath)));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_invalid_umls_version_format() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str(
+            "http://localhost:8080/rest/content/2020/source/SNOMEDCT_US/9468002/children",
+        );
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::Version(_))));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_mismatch_scheme() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str(
+            "https://localhost:8080/rest/content/current/source/SNOMEDCT_US/9468002/children",
+        );
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchScheme)));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_mismatch_host() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str(
+            "http://localhos:8080/rest/content/current/source/SNOMEDCT_US/9468002/children",
+        );
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchHost)));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_mismatch_port() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str(
+            "http://localhost:80/rest/content/current/source/SNOMEDCT_US/9468002/children",
+        );
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::MismatchPort)));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_cannot_be_a_base() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url = url_from_str("data:text/plain,Stuff");
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::CannotBeABase)));
+    }
+
+    #[test]
+    fn rejects_source_asserted_children_url_on_invalid_path() {
+        let config = umls_config("http://localhost:8080/rest");
+        let url =
+            url_from_str("http://localhost:8080/rest//current/source/SNOMEDCT_US/9468002/children");
+        let result = Children::<types::Source>::new(&config, &url).validate();
+        assert!(matches!(result, Err(Error::InvalidPath)));
     }
 }

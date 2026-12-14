@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::{num::NonZeroU64, sync::Arc};
 use umls_client::{
     atom,
+    children::Children,
     config::Config,
     core::{aui::Aui, cui::Cui},
     dto::{
@@ -24,8 +25,6 @@ use umls_client::{
     search, types,
 };
 use umls_http::{WithoutClient, reqwest::Client};
-
-use crate::children;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -874,10 +873,9 @@ impl UmlsServer {
             idempotent_hint = true,
             open_world_hint = true
         ),
-        description = "Get UMLS atom children for AUI and optional page size and page number.
-The default page size and number is 25 and 1 respectively. It requires atom unique identifier(AUI).
-The AUI 8 to 9 character long starts with 'A' and remaining digits. On success, the serialized
-JSON object has following fields:
+        description = "Get UMLS atom children for AUI, page size and page number.
+It requires atom unique identifier(AUI). The AUI 8 to 9 character long starts with 'A' and
+remaining digits. On success, the serialized JSON object has following fields:
 - pageSize: The number of content in the page.
 - pageNumber: The current page number.
 - pageCount: The total number of page count.
@@ -891,21 +889,117 @@ JSON object has following fields:
   - language: The language abbreviation of the respective object.
   - name: The human redable name of the respective ui."
     )]
-    pub async fn atom_children(
-        &self,
-        Parameters(args): Parameters<children::Args>,
-    ) -> CallToolResult {
-        let Ok(config) = args.try_into() else {
-            return failure("Failed to pare atom children arguments");
-        };
-
-        let Ok(response) =
-            children::fetch_atom_children(self.client.clone(), &self.config, config).await
+    pub async fn atom_children(&self, Parameters(args): Parameters<Batch<Aui>>) -> CallToolResult {
+        let Ok(response) = Children::<_, types::Atom, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
         else {
-            return failure("Failed to atom children.");
+            return failure("Failed to fetch the atom children");
         };
 
-        success(&response)
+        success(response.body())
+    }
+
+    /// Retrieves UMLS childen for given source concept.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The serialized JSON is list of object with following fields:
+    /// - ui: Source unique identifier
+    /// - name: Non-empty human readable name of respective ui.
+    /// - rootSource: The source vocabulary name which the ui belongs to.
+    /// - suppressible: Indicate the respective ui is suppressible.
+    /// - obsolete: Indicate the respective ui is obsolete.
+    /// - atomCount: Total number of atoms for respective ui.
+    /// - cvMemberCount: Total number of content view member count.
+    /// - relations: The source-asserted relations url (without any query parameters).
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Get UMLS source concept children for source and code. The default page size
+and number is 25 and 1 respectively. On success return serialized JSON list of object with following
+fields:
+- ui: Source unique identifier
+- name: Non-empty human readable name of respective ui.
+- rootSource: The source vocabulary name which the ui belongs to.
+- suppressible: Indicate the respective ui is suppressible.
+- obsolete: Indicate the respective ui is obsolete.
+- atomCount: Total number of atoms for respective ui.
+- cvMemberCount: Total number of content view member count.
+- relations: The source-asserted relations url (without any query parameters)."
+    )]
+    pub async fn source_asserted_concept_children(
+        &self,
+        Parameters(args): Parameters<SourceConcept>,
+    ) -> CallToolResult {
+        let Ok(response) = Children::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed fetch to source concept response.");
+        };
+
+        success(&response.into_content())
+    }
+
+    /// Retrieves UMLS childen for given source concept.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The serialized JSON is a object with following fields:
+    /// - pageSize: The maximum number of content in the page.
+    /// - pageNumber: The current page number.
+    /// - pageCount: The total number of pages.
+    /// - result: A list of object with following fields:
+    /// - ui: Source unique identifier
+    /// - name: Non-empty human readable name of respective ui.
+    /// - root_source: The source vocabulary name which the ui belongs to.
+    /// - suppressible: Indicate the respective ui is suppressible.
+    /// - obsolete: Indicate the respective ui is obsolete.
+    /// - atom_count: Total number of atoms for respective ui.
+    /// - cv_member_count: Total number of content view member count.
+    /// - relations: The source-asserted relations url (without any query parameters).
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Get UMLS source concept children for source, code, page size and number. On
+success return serialized JSON object with following fields:
+- pageSize: The maximum number of content in the page.
+- pageNumber: The current page number.
+- pageCount: The total number of pages.
+- result: A list of object with following fields:
+    - ui: Source unique identifier
+    - name: Non-empty human readable name of respective ui.
+    - root_source: The source vocabulary name which the ui belongs to.
+    - suppressible: Indicate the respective ui is suppressible.
+    - obsolete: Indicate the respective ui is obsolete.
+    - atom_count: Total number of atoms for respective ui.
+    - cv_member_count: Total number of content view member count.
+    - relations: The source-asserted relations url (without any query parameters)."
+    )]
+    pub async fn source_asserted_concept_children_in_batches(
+        &self,
+        Parameters(args): Parameters<Batch<SourceConcept>>,
+    ) -> CallToolResult {
+        let Ok(response) = Children::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch source-asserted concept children.");
+        };
+
+        success(response.body())
     }
 }
 

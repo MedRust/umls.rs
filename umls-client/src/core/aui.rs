@@ -1,6 +1,9 @@
 use crate::dto::display_name::{DisplayName, EmptyString};
 use std::str::FromStr;
 
+#[cfg(feature = "schemars")]
+use schemars::{JsonSchema, json_schema};
+
 fn is_valid_aui(value: &DisplayName) -> bool {
     let value = value.as_str();
     [8, 9].contains(&value.len())
@@ -80,6 +83,38 @@ impl FromStr for Aui {
     }
 }
 
+#[cfg(feature = "schemars")]
+impl JsonSchema for Aui {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "AUI".into()
+    }
+
+    fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        json_schema!({
+            "type": "string"
+        })
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Aui {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = DisplayName::deserialize(deserializer)?;
+        Self::new(value).map_err(|x| serde::de::Error::custom(x.to_string()))
+    }
+}
+
+impl serde::Serialize for Aui {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        self.as_str().serialize(serializer)
+    }
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -140,6 +175,24 @@ mod tests {
         for string in ["A1234567", "A12345678"] {
             let aui = string.parse::<Aui>().unwrap();
             assert_eq!(aui.as_ref(), string);
+        }
+    }
+
+    #[cfg(all(test, feature = "schemars"))]
+    mod schemars {
+        use super::super::*;
+        use schemars::schema_for;
+
+        #[test]
+        fn generate_json_schema_for_aui() {
+            let schema = schema_for!(Aui);
+            let json = serde_json::to_value(schema)
+                .expect("Valid schema of Aui should be serialize to JSON.");
+            assert!(json["title"].is_string());
+            assert_eq!(json["title"], "AUI");
+
+            assert!(json["type"].is_string());
+            assert_eq!(json["type"], "string");
         }
     }
 }

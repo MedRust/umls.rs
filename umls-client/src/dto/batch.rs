@@ -1,7 +1,12 @@
 use std::num::NonZeroU64;
 
+#[cfg(feature = "schemars")]
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
 /// A value paired with non-zero pagination parameters.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[cfg_attr(feature = "schemars", derive(JsonSchema))]
 pub struct Batch<T> {
     size: NonZeroU64,
     number: NonZeroU64,
@@ -80,4 +85,20 @@ pub enum BatchError {
     /// The first page has no preceding page.
     #[error("No previous page")]
     NoPreviousPage,
+}
+
+#[cfg(all(test, feature = "schemars"))]
+mod test {
+    use super::*;
+    use schemars::schema_for;
+
+    #[test]
+    fn generate_json_schema_for_batch() {
+        let schema = schema_for!(Batch<String>);
+        let json =
+            serde_json::to_value(&schema).expect("Valid schema should be serialized to JSON");
+        assert!(json["properties"]["size"].is_object());
+        assert!(json["properties"]["number"].is_object());
+        assert!(json["properties"]["value"].is_object());
+    }
 }

@@ -9,6 +9,7 @@ workspace = true
 [dependencies]
 chrono = "0.4.45"
 http = "1.5.0"
+schemars = { version = "1.2.3", optional = true }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
@@ -29,6 +30,7 @@ uuid = { version = "1.24.1", features = ["v4"] }
 
 [features]
 reqwest = ["umls-http/reqwest"]
+schemars = ["dep:schemars"]
 
 [[example]]
 name = "multiple_page_concept_definitions"
@@ -71,4 +73,22 @@ required-features = ["reqwest"]
 
 [[example]]
 name = "get_source_concept_info_using_source_concept"
+required-features = ["reqwest"]
+
+
+[[example]]
+name = "fetch_atom_children"
+required-features = ["reqwest"]
+
+
+[[example]]
+name = "fetch_source_concept_children"
+required-features = ["reqwest"]
+
+[[example]]
+name = "multiple_page_atom_children"
+required-features = ["reqwest"]
+
+[[example]]
+name = "multiple_page_source_asserted_children"
 required-features = ["reqwest"]
