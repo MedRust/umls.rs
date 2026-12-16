@@ -246,165 +246,186 @@ impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
 /// Represents source-asserted concept ancestors dto.
 pub mod source_ancestors {
 
-    use umls_client::{
-        children::Children,
-        dto::{
-            atom::AtomResponse, display_name::DisplayName, relation::ClassType,
-            serde::optional_url, source::SourceAtomCluster,
-        },
-        relation::Relation,
-    };
-    use url::Url;
+    use umls_client::dto::{atom::AtomResponse, source::SourceAtomCluster};
 
-    /// Represents [`Payload`] conversion erros.
-    #[derive(Debug, thiserror::Error, PartialEq, Eq)]
+    /// Represents response body of the ancestors.
+    #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
+    #[serde(tag = "classType")]
     #[non_exhaustive]
-    pub enum Error {
-        /// Not a source atom cluster
-        #[error("Not a source atom cluster class type")]
-        NotASourceAtomCluster,
+    pub enum Payload {
+        /// Represents atom class type object.
+        Atom(AtomResponse),
 
-        /// Not an atom.
-        #[error("Not a atom class type")]
-        NotAnAtom,
-
-        /// Represents missing term type.
-        #[error("Missing term type")]
-        MissingTermType,
-
-        /// Represents missing language.
-        #[error("Missing language")]
-        MissingLanguage,
-
-        /// Represents missing atom count
-        #[error("Missing atom count")]
-        MissingAtomCount,
-
-        /// Represents missing content-view member count
-        #[error("Missing content value member count")]
-        MissingCVMemberCount,
-
-        /// Represents missing relations
-        #[error("Missing relation")]
-        MissingRelation,
-    }
-
-    /// Represents Serializable payload for payload
-    #[derive(Debug, serde::Serialize, serde::Deserialize, Clone)]
-    #[serde(rename_all = "camelCase")]
-    pub struct Payload {
-        class_type: ClassType,
-        ui: DisplayName,
-        suppressible: bool,
-        obsolete: bool,
-        root_source: DisplayName,
-        atom_count: Option<u64>,
-        #[serde(rename = "cVMemberCount")]
-        cv_member_count: Option<u64>,
-        term_type: Option<DisplayName>,
-        language: Option<DisplayName>,
-        #[serde(with = "optional_url")]
-        attributes: Option<Url>,
-        #[serde(with = "optional_url")]
-        atoms: Option<Url>,
-        #[serde(with = "optional_url")]
-        ancestors: Option<Url>,
-        #[serde(with = "optional_url")]
-        parents: Option<Url>,
-        #[serde(with = "optional_url")]
-        children: Option<Url>,
-        #[serde(with = "optional_url")]
-        descendants: Option<Url>,
-        #[serde(with = "optional_url")]
-        relations: Option<Url>,
-        #[serde(with = "optional_url")]
-        definitions: Option<Url>,
-        #[serde(with = "optional_url")]
-        concepts: Option<Url>,
-        #[serde(with = "optional_url")]
-        default_preferred_atom: Option<Url>,
-        name: DisplayName,
+        /// Represents source class type object.
+        #[serde(rename = "SourceAtomCluster")]
+        Source(SourceAtomCluster),
     }
 
     impl Payload {
-        /// Returns class type.
-        pub fn class_type(&self) -> ClassType {
-            self.class_type
+        /// Returns atom object if present.
+        pub fn atom(self) -> Option<AtomResponse> {
+            match self {
+                Self::Atom(value) => Some(value),
+                _ => None,
+            }
         }
 
-        /// Returns true iff respective object is atom class type.
-        pub fn is_atom_class_type(&self) -> bool {
-            self.class_type == ClassType::Atom
-        }
-
-        /// Returns true iff the respective object is source atom cluster object.
-        pub fn is_source_atom_cluster_class_type(&self) -> bool {
-            self.class_type == ClassType::SourceAtomCluster
-        }
-
-        /// Convert to [`AtomResponse`] object.
-        ///
-        /// # Errors
-        /// - [`Error::NotAnAtom`]: When object class type is not `Atom`.
-        /// - [`Error::MissingTermType`]: When missing term type.
-        /// - [`Error::MissingLanguage`]: When missing language.
-        pub fn try_into_atom(self) -> Result<AtomResponse, Error> {
-            self.try_into()
-        }
-
-        /// Convert to [`SourceAtomCluster`] object.
-        ///
-        /// # Errors
-        /// - [`Error::NotASourceAtomCluster`]: When object class type is not `SourceAtomCluster`.
-        /// - [`Error::MissingAtomCount`]: When missing atom count.
-        /// - [`Error::MissingCVMemberCount`]: When missing content-view member count.
-        pub fn try_into_source_atom_cluster(self) -> Result<SourceAtomCluster, Error> {
-            self.try_into()
+        /// Returns source atom cluster if present.
+        pub fn source_atom_cluster(self) -> Option<SourceAtomCluster> {
+            match self {
+                Self::Source(value) => Some(value),
+                _ => None,
+            }
         }
     }
 
-    impl TryFrom<Payload> for SourceAtomCluster {
-        type Error = Error;
+    #[cfg(test)]
+    mod test {
+        use super::*;
+        use serde_json::json;
+        use umls_client::{children::Children, relation::Relation, types};
 
-        fn try_from(value: Payload) -> Result<Self, Self::Error> {
-            if !value.is_source_atom_cluster_class_type() {
-                return Err(Error::NotASourceAtomCluster);
-            }
-
-            let relation = value.relations.map(Relation::new);
-            let children = value.children.map(Children::new);
-
-            Ok(SourceAtomCluster::new(
-                value.ui,
-                value.name,
-                value.root_source,
-                value.suppressible,
-                value.obsolete,
-                value.atom_count.ok_or(Error::MissingAtomCount)?,
-                value.cv_member_count.ok_or(Error::MissingCVMemberCount)?,
-                relation,
-                children,
-            ))
+        #[test]
+        fn deserialize_atom_json_to_payload() {
+            let json_value = json!({
+                "classType": "Atom",
+                "ui": "A8345234",
+                "sourceDescriptor": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/ICD9CM/386.11",
+                "sourceConcept": "NONE",
+                "concept": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/CUI/C0155502",
+                "suppressible": "false",
+                "obsolete": "false",
+                "rootSource": "ICD9CM",
+                "termType": "PT",
+                "code": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/ICD9CM/386.11",
+                "language": "ENG",
+                "name": "Benign paroxysmal positional vertigo",
+                "ancestors": "NONE",
+                "descendants": "NONE",
+                "attributes": "NONE",
+                "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/AUI/A8345234/relations",
+                "children": "NONE",
+                "parents": "NONE"
+            });
+            let object = serde_json::from_value::<Payload>(json_value)
+                .expect("The value atom class type JSON value should be serialize to payload")
+                .atom()
+                .expect("The JSON object class type is atom should deserialize to atom");
+            assert_eq!(object.ui.as_str(), "A8345234");
+            assert!(!object.suppressible);
+            assert!(!object.obsolete);
+            assert_eq!(object.root_source.as_str(), "ICD9CM");
+            assert_eq!(object.language.as_str(), "ENG");
+            assert_eq!(object.name.as_str(), "Benign paroxysmal positional vertigo");
+            assert_eq!(object.term_type.as_str(), "PT");
         }
-    }
 
-    impl TryFrom<Payload> for AtomResponse {
-        type Error = Error;
+        #[test]
+        fn deserialize_source_atom_cluster_json_payload() {
+            let json_value = json!({
+                "classType": "SourceAtomCluster",
+                "ui": "9468002",
+                "suppressible": false,
+                "obsolete": false,
+                "rootSource": "SNOMEDCT_US",
+                "atomCount": 8,
+                "cVMemberCount": 0,
+                "attributes": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/attributes",
+                "atoms": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/atoms",
+                "ancestors": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/ancestors",
+                "parents": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/parents",
+                "children": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children",
+                "descendants": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/descendants",
+                "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
+                "definitions": "NONE",
+                "concepts": "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=9468002&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi",
+                "defaultPreferredAtom": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/atoms/preferred",
+                "name": "Closed fracture of carpal bone"
+            });
+            let object = serde_json::from_value::<Payload>(json_value)
+                .expect("The valid json object should be deserialize to payload")
+                .source_atom_cluster()
+                .expect("The source atom cluster class type should be deserialize object.");
+            assert_eq!(object.ui().as_str(), "9468002");
+            assert!(!object.suppressible());
+            assert!(!object.obsolete());
+            assert_eq!(object.root_source().as_str(), "SNOMEDCT_US");
+            assert_eq!(object.atom_count(), 8);
+            assert_eq!(object.cv_member_count(), 0);
+            assert_eq!(object.name().as_str(), "Closed fracture of carpal bone");
+            assert_eq!(
+                object.relations().as_ref().map(|x| x.value().as_str()),
+                Some(
+                    "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+                )
+            );
+            assert_eq!(
+                object.children().as_ref().map(|x| x.value().as_str()),
+                Some(
+                    "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+                )
+            );
+        }
 
-        fn try_from(value: Payload) -> Result<Self, Self::Error> {
-            if !value.is_atom_class_type() {
-                return Err(Error::NotAnAtom);
-            }
+        #[test]
+        fn serialize_atom_payload() {
+            let response = AtomResponse {
+                ui: "A8345234".parse().unwrap(),
+                suppressible: false,
+                obsolete: false,
+                root_source: "ICD9CM".parse().unwrap(),
+                term_type: "PT".parse().unwrap(),
+                language: "ENG".parse().unwrap(),
+                name: "Benign paroxysmal positional vertigo".parse().unwrap(),
+            };
+            let payload = Payload::Atom(response);
+            let json_value = serde_json::to_value(&payload)
+                .expect("The valid payload should be serialize into JSON value.");
+            assert!(json_value.is_object());
+            assert_eq!(json_value["ui"], "A8345234");
+            assert_eq!(json_value["suppressible"], "false");
+            assert_eq!(json_value["obsolete"], "false");
+            assert_eq!(json_value["termType"], "PT");
+            assert_eq!(json_value["language"], "ENG");
+            assert_eq!(json_value["name"], "Benign paroxysmal positional vertigo");
+        }
 
-            Ok(AtomResponse {
-                ui: value.ui,
-                suppressible: value.suppressible,
-                obsolete: value.obsolete,
-                root_source: value.root_source,
-                term_type: value.term_type.ok_or(Error::MissingTermType)?,
-                language: value.language.ok_or(Error::MissingLanguage)?,
-                name: value.name,
-            })
+        #[test]
+        fn serialize_source_atom_cluster_payload() {
+            let url = "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations".parse().unwrap();
+            let relation = Relation::<_, types::Source, _>::new(url);
+
+            let url = "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children".parse().unwrap();
+            let children = Children::<_, types::Source, _>::new(url);
+            let response = SourceAtomCluster::new(
+                "9468002".parse().unwrap(),
+                "Closed fracture of carpal bone".parse().unwrap(),
+                "SNOMEDCT_US".parse().unwrap(),
+                false,
+                false,
+                8,
+                0,
+                Some(relation),
+                Some(children),
+            );
+            let payload = Payload::Source(response);
+            let json_value = serde_json::to_value(&payload)
+                .expect("The valid payload should be serialize to JSON value");
+            assert!(json_value.is_object());
+            assert_eq!(json_value["ui"], "9468002");
+            assert_eq!(json_value["name"], "Closed fracture of carpal bone");
+            assert_eq!(json_value["suppressible"], false);
+            assert_eq!(json_value["obsolete"], false);
+            assert_eq!(json_value["atomCount"], 8);
+            assert_eq!(json_value["cVMemberCount"], 0);
+            assert_eq!(
+                json_value["relations"],
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations"
+            );
+            assert_eq!(
+                json_value["children"],
+                "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
+            );
         }
     }
 }

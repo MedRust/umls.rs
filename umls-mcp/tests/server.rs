@@ -569,43 +569,14 @@ async fn fetch_source_asserted_concept_ancestors_using_source_concept() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(first["rootSource"], "SNOMEDCT_US");
     assert_eq!(first["atomCount"], 3);
-    // assert_eq!(first["cvMemberCount"], 0);
-    assert_eq!(
-        first["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/attributes"
-    );
-    assert_eq!(
-        first["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/atoms"
-    );
-    assert_eq!(
-        first["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/ancestors"
-    );
-    assert_eq!(
-        first["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/parents"
-    );
+    assert_eq!(first["cVMemberCount"], 0);
     assert_eq!(
         first["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/children"
     );
     assert_eq!(
-        first["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/descendants"
-    );
-    assert_eq!(
         first["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/relations"
-    );
-    assert_eq!(first["definitions"], "NONE");
-    assert_eq!(
-        first["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=423125000&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        first["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/atoms/preferred"
     );
     assert_eq!(first["name"], "Closed fracture");
 
@@ -618,43 +589,14 @@ async fn fetch_source_asserted_concept_ancestors_using_source_concept() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(last["rootSource"], "SNOMEDCT_US");
     assert_eq!(last["atomCount"], 2);
-    // assert_eq!(last["cVMemberCount"], 0);
-    assert_eq!(
-        last["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/attributes"
-    );
-    assert_eq!(
-        last["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/atoms"
-    );
-    assert_eq!(
-        last["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/ancestors"
-    );
-    assert_eq!(
-        last["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/parents"
-    );
+    assert_eq!(last["cVMemberCount"], 0);
     assert_eq!(
         last["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/children"
     );
     assert_eq!(
-        last["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/descendants"
-    );
-    assert_eq!(
         last["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/relations"
-    );
-    assert_eq!(last["definitions"], "NONE");
-    assert_eq!(
-        last["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=1303397005&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        last["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/atoms/preferred"
     );
     assert_eq!(last["name"], "Fracture of bone of wrist region");
 
@@ -667,43 +609,14 @@ async fn fetch_source_asserted_concept_ancestors_using_source_concept() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(object["rootSource"], "SNOMEDCT_US");
     assert_eq!(object["atomCount"], 15);
-    // assert_eq!(object["cVMemberCount"], 0);
-    assert_eq!(
-        object["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/attributes"
-    );
-    assert_eq!(
-        object["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/atoms"
-    );
-    assert_eq!(
-        object["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/ancestors"
-    );
-    assert_eq!(
-        object["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/parents"
-    );
+    assert_eq!(object["cVMemberCount"], 0);
     assert_eq!(
         object["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/children"
     );
     assert_eq!(
-        object["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/descendants"
-    );
-    assert_eq!(
         object["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/relations"
-    );
-    assert_eq!(object["definitions"], "NONE");
-    assert_eq!(
-        object["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=64572001&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        object["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/atoms/preferred"
     );
     assert_eq!(object["name"], "Disease");
 
@@ -775,43 +688,14 @@ async fn fetch_source_asserted_concept_ancestors_using_batch() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(first["rootSource"], "SNOMEDCT_US");
     assert_eq!(first["atomCount"], 3);
-    // assert_eq!(first["cvMemberCount"], 0);
-    assert_eq!(
-        first["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/attributes"
-    );
-    assert_eq!(
-        first["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/atoms"
-    );
-    assert_eq!(
-        first["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/ancestors"
-    );
-    assert_eq!(
-        first["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/parents"
-    );
+    assert_eq!(first["cVMemberCount"], 0);
     assert_eq!(
         first["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/children"
     );
     assert_eq!(
-        first["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/descendants"
-    );
-    assert_eq!(
         first["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/relations"
-    );
-    assert_eq!(first["definitions"], "NONE");
-    assert_eq!(
-        first["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=423125000&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        first["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/423125000/atoms/preferred"
     );
     assert_eq!(first["name"], "Closed fracture");
 
@@ -824,43 +708,14 @@ async fn fetch_source_asserted_concept_ancestors_using_batch() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(last["rootSource"], "SNOMEDCT_US");
     assert_eq!(last["atomCount"], 2);
-    // assert_eq!(last["cVMemberCount"], 0);
-    assert_eq!(
-        last["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/attributes"
-    );
-    assert_eq!(
-        last["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/atoms"
-    );
-    assert_eq!(
-        last["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/ancestors"
-    );
-    assert_eq!(
-        last["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/parents"
-    );
+    assert_eq!(last["cVMemberCount"], 0);
     assert_eq!(
         last["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/children"
     );
     assert_eq!(
-        last["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/descendants"
-    );
-    assert_eq!(
         last["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/relations"
-    );
-    assert_eq!(last["definitions"], "NONE");
-    assert_eq!(
-        last["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=1303397005&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        last["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/1303397005/atoms/preferred"
     );
     assert_eq!(last["name"], "Fracture of bone of wrist region");
 
@@ -873,43 +728,14 @@ async fn fetch_source_asserted_concept_ancestors_using_batch() {
     assert_eq!(first["obsolete"], false);
     assert_eq!(object["rootSource"], "SNOMEDCT_US");
     assert_eq!(object["atomCount"], 15);
-    // assert_eq!(object["cVMemberCount"], 0);
-    assert_eq!(
-        object["attributes"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/attributes"
-    );
-    assert_eq!(
-        object["atoms"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/atoms"
-    );
-    assert_eq!(
-        object["ancestors"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/ancestors"
-    );
-    assert_eq!(
-        object["parents"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/parents"
-    );
+    assert_eq!(object["cVMemberCount"], 0);
     assert_eq!(
         object["children"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/children"
     );
     assert_eq!(
-        object["descendants"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/descendants"
-    );
-    assert_eq!(
         object["relations"],
         "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/relations"
-    );
-    assert_eq!(object["definitions"], "NONE");
-    assert_eq!(
-        object["concepts"],
-        "https://uts-ws.nlm.nih.gov/rest/search/2026AB?string=64572001&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi"
-    );
-    assert_eq!(
-        object["defaultPreferredAtom"],
-        "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/64572001/atoms/preferred"
     );
     assert_eq!(object["name"], "Disease");
 
