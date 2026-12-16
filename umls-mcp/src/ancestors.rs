@@ -1,3 +1,6 @@
+//! Encapsulates the fetch UMLS ancestors.
+//!
+//! The module allows fetching UMLS atom ancestors and source-asserted concept ancestors.
 use std::marker::PhantomData;
 
 use umls_client::{
