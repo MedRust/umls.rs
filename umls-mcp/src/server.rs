@@ -1033,7 +1033,6 @@ success return serialized JSON object with following fields:
     /// - pageCount: The total number of page count.
     /// - result: A list of JSON objects with following fields:
     ///   - ui: atom unique identifier
-    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
     ///   - suppressible: whether the respective object is suppressible or not in string format.
     ///   - obsolete: whether the respective object is obsolete or not in string format.
     ///   - rootSource: The root source vocabulary of the respective relationship.
@@ -1055,7 +1054,6 @@ success return serialized JSON object with following fields:
      - pageCount: The total number of page count.
      - result: A list of JSON objects with following fields:
        - ui: atom unique identifier
-       - sourceDescriptor: The source descriptor if not present return \"NONE
        - suppressible: whether the respective object is suppressible or not in string format.
        - obsolete: whether the respective object is obsolete or not in string format.
        - rootSource: The root source vocabulary of the respective relationship.
@@ -1089,7 +1087,6 @@ success return serialized JSON object with following fields:
     /// - pageCount: The total number of page count.
     /// - result: A list of JSON objects with following fields:
     ///   - ui: atom unique identifier
-    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
     ///   - suppressible: whether the respective object is suppressible or not in string format.
     ///   - obsolete: whether the respective object is obsolete or not in string format.
     ///   - rootSource: The root source vocabulary of the respective relationship.
@@ -1111,7 +1108,6 @@ success return serialized JSON object with following fields:
      - pageCount: The total number of page count.
      - result: A list of JSON objects with following fields:
        - ui: atom unique identifier
-       - sourceDescriptor: The source descriptor if not present return \"NONE\"
        - suppressible: whether the respective object is suppressible or not in string format.
        - obsolete: whether the respective object is obsolete or not in string format.
        - rootSource: The root source vocabulary of the respective relationship.
