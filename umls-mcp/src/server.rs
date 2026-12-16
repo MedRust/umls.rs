@@ -26,6 +26,8 @@ use umls_client::{
 };
 use umls_http::{WithoutClient, reqwest::Client};
 
+use crate::ancestors::Ancestor;
+
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct SearchArgs {
@@ -48,6 +50,25 @@ struct ConceptArgs {
 #[serde(deny_unknown_fields)]
 struct AtomInfoArgs {
     aui: String,
+}
+
+/// Represents a wrapper for a generic value.
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Wrapper<T> {
+    value: T,
+}
+
+impl<T> Wrapper<T> {
+    /// Creates new [`Wrapper`] object.
+    pub fn new(value: T) -> Self {
+        Self { value }
+    }
+
+    /// Returns the wrapped value.
+    pub fn value(&self) -> &T {
+        &self.value
+    }
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
@@ -1001,6 +1022,236 @@ success return serialized JSON object with following fields:
 
         success(response.body())
     }
+
+    /// Retrieve UMLS atom ancestors for given AUI.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON object with following fields:
+    /// - pageSize: The number of content in the page.
+    /// - pageNumber: The current page number.
+    /// - pageCount: The total number of page count.
+    /// - result: A list of JSON objects with following fields:
+    ///   - ui: atom unique identifier
+    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
+    ///   - suppressible: whether the respective object is suppressible or not in string format.
+    ///   - obsolete: whether the respective object is obsolete or not in string format.
+    ///   - rootSource: The root source vocabulary of the respective relationship.
+    ///   - termType: A term type of respective object.
+    ///   - language: The language abbreviation of the respective object.
+    ///   - name: The human redable name of the respective ui."
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Fetches UMLS atom ancestors for Atom Unique Identifier(AUI). On success
+     return serialized JSON object with following fields:
+
+     - pageSize: The number of content in the page.
+     - pageNumber: The current page number.
+     - pageCount: The total number of page count.
+     - result: A list of JSON objects with following fields:
+       - ui: atom unique identifier
+       - sourceDescriptor: The source descriptor if not present return \"NONE
+       - suppressible: whether the respective object is suppressible or not in string format.
+       - obsolete: whether the respective object is obsolete or not in string format.
+       - rootSource: The root source vocabulary of the respective relationship.
+       - termType: A term type of respective object.
+       - language: The language abbreviation of the respective object.
+       - name: The human redable name of the respective ui.
+     "
+    )]
+    pub async fn fetch_atom_ancestors_by_aui(
+        &self,
+        Parameters(args): Parameters<Wrapper<Aui>>,
+    ) -> CallToolResult {
+        let Ok(response) = Ancestor::<_, types::Atom, _>::new(args.value)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch atom ancestors.");
+        };
+
+        success(&response)
+    }
+
+    /// Retrieve UMLS atom ancestors for given AUI, page number and size.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON object with following fields:
+    /// - pageSize: The number of content in the page.
+    /// - pageNumber: The current page number.
+    /// - pageCount: The total number of page count.
+    /// - result: A list of JSON objects with following fields:
+    ///   - ui: atom unique identifier
+    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
+    ///   - suppressible: whether the respective object is suppressible or not in string format.
+    ///   - obsolete: whether the respective object is obsolete or not in string format.
+    ///   - rootSource: The root source vocabulary of the respective relationship.
+    ///   - termType: A term type of respective object.
+    ///   - language: The language abbreviation of the respective object.
+    ///   - name: The human redable name of the respective ui."
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Fetches UMLS atom ancestors for Atom Unique Identifier(AUI), page number and
+     size. On success return serialized JSON object with following fields:
+
+     - pageSize: The number of content in the page.
+     - pageNumber: The current page number.
+     - pageCount: The total number of page count.
+     - result: A list of JSON objects with following fields:
+       - ui: atom unique identifier
+       - sourceDescriptor: The source descriptor if not present return \"NONE\"
+       - suppressible: whether the respective object is suppressible or not in string format.
+       - obsolete: whether the respective object is obsolete or not in string format.
+       - rootSource: The root source vocabulary of the respective relationship.
+       - termType: A term type of respective object.
+       - language: The language abbreviation of the respective object.
+       - name: The human redable name of the respective ui.
+     "
+    )]
+    pub async fn fetch_atom_ancestors_by_batch(
+        &self,
+        Parameters(args): Parameters<Batch<Aui>>,
+    ) -> CallToolResult {
+        let Ok(response) = Ancestor::<_, types::Atom, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch atom ancestors.");
+        };
+
+        success(&response)
+    }
+
+    /// Retrieve UMLS atom ancestors for given AUI, page number and size.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON object with following fields:
+    /// - pageSize: The number of content in the page.
+    /// - pageNumber: The current page number.
+    /// - pageCount: The total number of page count.
+    /// - result: A list of JSON objects with following fields:
+    ///   - ui: atom unique identifier
+    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
+    ///   - suppressible: whether the respective object is suppressible or not in string format.
+    ///   - obsolete: whether the respective object is obsolete or not in string format.
+    ///   - rootSource: The root source vocabulary of the respective relationship.
+    ///   - termType: A term type of respective object.
+    ///   - language: The language abbreviation of the respective object.
+    ///   - name: The human redable name of the respective ui.
+    ///   - atomCount: The number atom's for respective ui.
+    ///   - cvMemberCount: The number of content view member count for respective ui.
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Fetches UMLS source-asserted concept ancestors for Atom Unique
+     Identifier(AUI). On success return serialized JSON object with following fields:
+
+     - pageSize: The number of content in the page.
+     - pageNumber: The current page number.
+     - pageCount: The total number of page count.
+     - result: A list of JSON objects with following fields:
+       - ui: atom unique identifier
+       - suppressible: whether the respective object is suppressible or not in string format.
+       - obsolete: whether the respective object is obsolete or not in string format.
+       - rootSource: The root source vocabulary of the respective relationship.
+       - termType: A term type of respective object.
+       - language: The language abbreviation of the respective object.
+       - name: The human redable name of the respective ui.
+       - atomCount: The number atom's for respective ui.
+       - cvMemberCount: The number of content view member count for respective ui.
+     "
+    )]
+    pub async fn fetch_source_asserted_concept_ancestors(
+        &self,
+        Parameters(args): Parameters<SourceConcept>,
+    ) -> CallToolResult {
+        let Ok(response) = Ancestor::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch source-asserted concept ancestors");
+        };
+
+        success(&response)
+    }
+
+    /// Retrieve UMLS atom ancestors for given AUI, page number and size.
+    ///
+    /// This MCP tool on success returns tool result with serialized JSON text content block.
+    ///
+    /// The JSON object with following fields:
+    /// - pageSize: The number of content in the page.
+    /// - pageNumber: The current page number.
+    /// - pageCount: The total number of page count.
+    /// - result: A list of JSON objects with following fields:
+    ///   - ui: atom unique identifier
+    ///   - sourceDescriptor: The source descriptor if not present return \"NONE\"
+    ///   - suppressible: whether the respective object is suppressible or not in string format.
+    ///   - obsolete: whether the respective object is obsolete or not in string format.
+    ///   - rootSource: The root source vocabulary of the respective relationship.
+    ///   - termType: A term type of respective object.
+    ///   - language: The language abbreviation of the respective object.
+    ///   - name: The human redable name of the respective ui.
+    ///   - atomCount: The number atom's for respective ui.
+    ///   - cvMemberCount: The number of content view member count for respective ui.
+    #[tool(
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = true
+        ),
+        description = "Fetches UMLS source-asserted concept ancestors for Atom Unique
+     Identifier(AUI). On success return serialized JSON object with following fields:
+
+     - pageSize: The number of content in the page.
+     - pageNumber: The current page number.
+     - pageCount: The total number of page count.
+     - result: A list of JSON objects with following fields:
+       - ui: atom unique identifier
+       - suppressible: whether the respective object is suppressible or not in string format.
+       - obsolete: whether the respective object is obsolete or not in string format.
+       - rootSource: The root source vocabulary of the respective relationship.
+       - termType: A term type of respective object.
+       - language: The language abbreviation of the respective object.
+       - name: The human redable name of the respective ui.
+       - atomCount: The number atom's for respective ui.
+       - cvMemberCount: The number of content view member count for respective ui.
+     "
+    )]
+    pub async fn fetch_source_asserted_concept_ancestors_in_batch(
+        &self,
+        Parameters(args): Parameters<Batch<SourceConcept>>,
+    ) -> CallToolResult {
+        let Ok(response) = Ancestor::<_, types::Source, _>::new(args)
+            .with_client(self.client.clone())
+            .fetch(&self.config)
+            .await
+        else {
+            return failure("Failed to fetch source-asserted concept ancestors");
+        };
+
+        success(&response)
+    }
 }
 
 #[tool_handler(
@@ -1088,7 +1339,7 @@ mod tests {
     #[tokio::test]
     async fn mcp_handshake_discovers_tools_and_routes_validation_errors() {
         use rmcp::{ServiceExt, model::CallToolRequestParams};
-        let (client_io, server_io) = tokio::io::duplex(8192);
+        let (client_io, server_io) = tokio::io::duplex(65536);
         let task = tokio::spawn(async move {
             server("http://127.0.0.1:1/rest")
                 .serve(server_io)

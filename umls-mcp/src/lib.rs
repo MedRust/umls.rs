@@ -8,3 +8,6 @@ pub mod http;
 
 /// MCP server implementation exposing tools for concept and relation retrieval.
 pub mod server;
+
+/// UMLS ancestors client API.
+pub mod ancestors;

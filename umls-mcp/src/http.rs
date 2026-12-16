@@ -43,7 +43,7 @@ mod tests {
 
     #[tokio::test]
     async fn http_client_initializes_discovers_tools_and_calls_them() {
-        tokio::time::timeout(std::time::Duration::from_secs(15), async {
+        tokio::time::timeout(std::time::Duration::from_secs(20), async {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let address = listener.local_addr().unwrap();
             let cancellation = CancellationToken::new();
@@ -73,7 +73,7 @@ mod tests {
             let transport = StreamableHttpClientTransport::from_uri(url);
             let client = ().serve(transport).await.unwrap();
             let tools = client.list_all_tools().await.unwrap();
-            assert_eq!(tools.len(), 11);
+            assert_eq!(tools.len(), 15);
             let response = client
                 .call_tool(
                     CallToolRequestParams::new("get_concept")

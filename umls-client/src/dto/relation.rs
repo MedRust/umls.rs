@@ -377,6 +377,10 @@ pub enum ClassType {
     /// Search result class type
     #[serde(rename = "searchResults")]
     SearchResults,
+    /// Represents atom class type
+    Atom,
+    /// Represents source-asserted atom cluster class type.
+    SourceAtomCluster,
 }
 
 impl ClassType {
@@ -387,6 +391,8 @@ impl ClassType {
             ClassType::AtomClusterRelation => "AtomClusterRelation",
             ClassType::AtomRelation => "AtomRelation",
             ClassType::SearchResults => "searchResults",
+            ClassType::SourceAtomCluster => "SourceAtomCluster",
+            ClassType::Atom => "Atom",
         }
     }
 }
