@@ -219,8 +219,7 @@ impl Ancestor<Client, types::Source, SourceConcept> {
         let body = self
             .client()
             .fetch_page_content::<_, source_ancestors::Payload>(url)
-            .await
-            .inspect_err(|x| log::error!("HTTP fetched with error: {:#?}", x))?;
+            .await?;
 
         Ok(body)
     }
@@ -238,8 +237,7 @@ impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
         let body = self
             .client()
             .fetch_page_content::<_, source_ancestors::Payload>(url)
-            .await
-            .inspect_err(|e| log::error!("Failed with error: {:?}", e))?;
+            .await?;
 
         Ok(body)
     }
