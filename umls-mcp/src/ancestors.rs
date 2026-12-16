@@ -299,6 +299,7 @@ pub mod source_ancestors {
         obsolete: bool,
         root_source: DisplayName,
         atom_count: Option<u64>,
+        #[serde(rename = "cVMemberCount")]
         cv_member_count: Option<u64>,
         term_type: Option<DisplayName>,
         language: Option<DisplayName>,
