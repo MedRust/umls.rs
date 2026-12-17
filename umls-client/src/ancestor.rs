@@ -1,0 +1,182 @@
+//! Encapsulates the fetch UMLS ancestors.
+//!
+//! The module allows fetching UMLS atom ancestors and source-asserted concept ancestors.
+use std::marker::PhantomData;
+
+#[cfg(feature = "reqwest")]
+use crate::dto::batch::BatchError;
+
+#[cfg(feature = "reqwest")]
+use crate::{
+    config,
+    core::aui::Aui,
+    dto::{self, atom::AtomResponse, batch::Batch, source::SourceConcept},
+    search::Response,
+    types,
+};
+use umls_http::WithoutClient;
+
+#[cfg(feature = "reqwest")]
+use umls_http::reqwest::Client;
+
+#[cfg(feature = "reqwest")]
+use umls_util::{Content, Page};
+
+/// Represents UMLS ancestors client.
+pub struct Ancestor<C, T, V> {
+    client: C,
+    value: V,
+    _type: PhantomData<T>,
+}
+
+impl<C, T, V> Ancestor<C, T, V> {
+    /// Returns client.
+    pub fn client(&self) -> &C {
+        &self.client
+    }
+
+    /// Returns value.
+    pub fn value(&self) -> &V {
+        &self.value
+    }
+}
+
+impl<T, V> Ancestor<WithoutClient, T, V> {
+    /// Creates new [`Ancestor`] object.
+    pub fn new(value: V) -> Self {
+        Self {
+            client: WithoutClient,
+            value,
+            _type: PhantomData,
+        }
+    }
+
+    /// Create new [`Ancestor`] object with specified client.
+    pub fn with_client<C>(self, client: C) -> Ancestor<C, T, V> {
+        Ancestor {
+            client,
+            value: self.value,
+            _type: PhantomData,
+        }
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Ancestor<Client, types::Atom, Aui> {
+    /// Fetches atom ancestors for given given [`Aui`].
+    pub async fn fetch(
+        self,
+        umls_config: &config::Config,
+    ) -> Result<Page<Content<AtomResponse>>, Box<dyn std::error::Error>> {
+        let url = umls_config
+            .ancestor_url::<types::Atom, _>(self.value())
+            .url();
+        let url = umls_config.authenticated_url(url);
+
+        let body = self
+            .client()
+            .fetch_page_content::<_, AtomResponse>(url)
+            .await?;
+
+        Ok(body)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Ancestor<Client, types::Atom, Batch<Aui>> {
+    /// Fetches UMLS atom ancestors for given batch atom.
+    pub async fn fetch(
+        self,
+        umls_config: &config::Config,
+    ) -> Result<Response<Page<Content<AtomResponse>>, Self>, Box<dyn std::error::Error>> {
+        let url = umls_config
+            .ancestor_url::<types::Atom, _>(self.value())
+            .url();
+        let url = umls_config.authenticated_url(url);
+
+        let body = self
+            .client()
+            .fetch_page_content::<_, AtomResponse>(url)
+            .await?;
+
+        Ok(Response::new(body, self))
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Ancestor<Client, types::Source, SourceConcept> {
+    /// Fetches UMLS source-asserted concept ancestors.
+    pub async fn fetch(
+        self,
+        umls_config: &config::Config,
+    ) -> Result<Page<Content<dto::ancestor::Payload>>, Box<dyn std::error::Error>> {
+        let url = umls_config
+            .ancestor_url::<types::Source, _>(self.value())
+            .url();
+        let url = umls_config.authenticated_url(url);
+
+        let body = self
+            .client()
+            .fetch_page_content::<_, dto::ancestor::Payload>(url)
+            .await?;
+
+        Ok(body)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
+    /// Fetches UMLS source-asserted concept ancestors.
+    pub async fn fetch(
+        self,
+        umls_config: &config::Config,
+    ) -> Result<Response<Page<Content<dto::ancestor::Payload>>, Self>, Box<dyn std::error::Error>>
+    {
+        let url = umls_config
+            .ancestor_url::<types::Source, _>(self.value())
+            .url();
+        let url = umls_config.authenticated_url(url);
+
+        let body = self
+            .client()
+            .fetch_page_content::<_, dto::ancestor::Payload>(url)
+            .await?;
+
+        Ok(Response::new(body, self))
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl<T, M, V> crate::pagination::Page<T, Ancestor<Client, M, Batch<V>>> {
+    /// Consumes this page and returns a request for the next page.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BatchError::Overflow`] if the response indicates that no next
+    /// page exists or if the page number cannot be incremented.
+    pub fn next(mut self) -> Result<Ancestor<Client, M, Batch<V>>, BatchError> {
+        if !self.has_next() {
+            return Err(BatchError::Overflow);
+        }
+
+        self.client_mut().value.checked_next()?;
+
+        Ok(self.client)
+    }
+
+    /// Consumes this page and returns a request for the previous page.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`BatchError::NoPreviousPage`] when this is the first page or
+    /// the page number otherwise cannot be decremented.
+    pub fn previous(mut self) -> Result<Ancestor<Client, M, Batch<V>>, BatchError> {
+        if !self.has_previous() {
+            return Err(BatchError::NoPreviousPage);
+        }
+
+        self.client_mut().value.checked_previous()?;
+
+        Ok(self.client)
+    }
+}

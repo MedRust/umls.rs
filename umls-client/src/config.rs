@@ -83,6 +83,11 @@ impl Config {
         crate::core::url::Children::new(self, value)
     }
 
+    /// Returns ancestor url builder.
+    pub fn ancestor_url<'a, T, V>(&'a self, value: V) -> crate::core::url::Ancestor<'a, T, V> {
+        crate::core::url::Ancestor::new(value, self)
+    }
+
     /// Injects the API key query parameter into an existing endpoint URL if not already present.
     ///
     /// # Example

@@ -1108,6 +1108,113 @@ impl<'a> Children<'a, types::Source, &Batch<SourceConcept>> {
     }
 }
 
+/// Represents UMLS ancestors url builder.
+pub struct Ancestor<'a, T, V> {
+    value: V,
+    _type: PhantomData<T>,
+    config: &'a Config,
+}
+
+impl<'a, T, V> Ancestor<'a, T, V> {
+    /// Creates new [`Ancestor`] object.
+    pub fn new(value: V, config: &'a Config) -> Self {
+        Self {
+            value,
+            _type: PhantomData,
+            config,
+        }
+    }
+
+    /// Returns value.
+    pub fn value(&self) -> &V {
+        &self.value
+    }
+
+    /// Returns UMLS configuration.
+    pub fn config(&self) -> &'a Config {
+        self.config
+    }
+}
+
+impl<'a> Ancestor<'a, types::Atom, &Aui> {
+    /// Returns atom ancestors url for given [`Aui`].
+    ///
+    /// The method sets page size and number to [`DEFAULT_PAGE_SIZE`] and
+    /// [`DEFAULT_PAGE_NUMBER`].
+    ///
+    /// # Panic
+    /// The method panic when the [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let value = Batch::new(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_NUMBER, self.value.clone());
+        Ancestor::new(&value, self.config()).url()
+    }
+}
+
+impl<'a> Ancestor<'a, types::Atom, &Batch<Aui>> {
+    /// Returns atom ancestors url for given value.
+    ///
+    /// # Panic
+    /// The method panic when the [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base.")
+            .pop_if_empty()
+            .push("content")
+            .push(&self.config().version().as_str())
+            .push("AUI")
+            .push(self.value().value().as_str())
+            .push("ancestors");
+
+        url.query_pairs_mut()
+            .append_pair("pageSize", &self.value().size().to_string())
+            .append_pair("pageNumber", &self.value().number().to_string())
+            .finish();
+
+        url
+    }
+}
+
+impl<'a> Ancestor<'a, types::Source, &SourceConcept> {
+    /// Returns source-asserted ancestors url for given source concept.
+    ///
+    /// The method sets page size and number to [`DEFAULT_PAGE_SIZE`] and
+    /// [`DEFAULT_PAGE_NUMBER`].
+    ///
+    /// # Panic
+    /// The method panic when the [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let value = Batch::new(DEFAULT_PAGE_SIZE, DEFAULT_PAGE_NUMBER, self.value.clone());
+        Ancestor::new(&value, self.config()).url()
+    }
+}
+
+impl<'a> Ancestor<'a, types::Source, &Batch<SourceConcept>> {
+    /// Returns source-asserted ancestors url for given batch source concept.
+    ///
+    /// # Panic
+    /// The method panic when the [`Config::base_url`] is cannot be a base.
+    pub fn url(&self) -> url::Url {
+        let mut url = self.config().base_url().clone();
+        url.path_segments_mut()
+            .expect("The base url should be a base")
+            .pop_if_empty()
+            .push("content")
+            .push(&self.config().version().as_str())
+            .push("source")
+            .push(self.value().value().source().as_str())
+            .push(self.value().value().code().as_str())
+            .push("ancestors");
+
+        url.query_pairs_mut()
+            .append_pair("pageSize", &self.value().size().to_string())
+            .append_pair("pageNumber", &self.value().number().to_string())
+            .finish();
+
+        url
+    }
+}
+
 #[cfg(test)]
 mod tests {
 

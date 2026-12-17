@@ -26,7 +26,7 @@ use umls_client::{
 };
 use umls_http::{WithoutClient, reqwest::Client};
 
-use crate::ancestors::Ancestor;
+use umls_client::ancestor::Ancestor;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1128,6 +1128,8 @@ success return serialized JSON object with following fields:
             return failure("Failed to fetch atom ancestors.");
         };
 
+        let response = response.into_body();
+
         success(&response)
     }
 
@@ -1245,6 +1247,8 @@ success return serialized JSON object with following fields:
         else {
             return failure("Failed to fetch source-asserted concept ancestors");
         };
+
+        let response = response.into_body();
 
         success(&response)
     }
