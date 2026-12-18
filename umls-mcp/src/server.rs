@@ -1374,7 +1374,7 @@ mod tests {
                 .query_param("pageSize", "1");
             then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({"pageNumber": 1, "pageSize": 1, "pageCount": 2,
                 "result": [{"ui": "A1234567", "name": "Cough", "rootSource": "MSH",
-                    "termType": "MH", "language": "ENG", "obsolete": "false", "suppressible": "false"}]}));
+                    "termType": "MH", "language": "ENG", "obsolete": "false", "suppressible": "false", "ancestors": "NONE"}]}));
         }).await;
         let result = server(&format!("{}/rest", mock_server.base_url()))
             .get_concept_atoms(Parameters(AtomArgs {

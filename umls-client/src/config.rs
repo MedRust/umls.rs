@@ -160,6 +160,14 @@ impl Config {
     ) -> crate::core::url::validator::Children<'a, T> {
         crate::core::url::validator::Children::new(self, url)
     }
+
+    /// Returns ancestor url validator object.
+    pub fn ancestor_url_validator<'a, T>(
+        &'a self,
+        url: &'a Url,
+    ) -> crate::core::url::validator::Ancestor<'a, T> {
+        crate::core::url::validator::Ancestor::new(self, url)
+    }
 }
 
 /// Builder for [`Config`].

@@ -9,6 +9,7 @@ use umls_client::{
     dto::{batch::Batch, source::SourceConcept},
     types,
 };
+use url::Url;
 
 fn url_from_str(url: &str) -> url::Url {
     url.parse()
@@ -22,6 +23,76 @@ fn umls_config(base_url: &str) -> config::Config {
         .base_url(base_url)
         .build()
         .expect("Value api key and base url should build valid UMLS configuration")
+}
+
+#[tokio::test]
+async fn fetch_atom_ancestors_using_url() {
+    _ = env_logger::builder().is_test(true).try_init();
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+        .mock_async(|when, then| {
+            when.method("GET")
+                .path("/content/current/AUI/A10134087/ancestors")
+                .query_param("apiKey", "some_api_key");
+
+            let s = include_str!("./fixtures/atom_ancestors_page_1.json");
+            let json_value = serde_json::from_str::<serde_json::Value>(s)
+                .expect("The valid JSON should be deserialize to JSON value object.");
+
+            then.status(200)
+                .header("CONTENT-TYPE", "application/json")
+                .json_body(json_value);
+        })
+        .await;
+
+    let umls_config = umls_config(&mock_server.base_url());
+    let client = umls_http::reqwest::Client::default();
+
+    let url = mock_server
+        .base_url()
+        .parse::<Url>()
+        .unwrap()
+        .join("/content/current/AUI/A10134087/ancestors")
+        .unwrap();
+
+    let page = Ancestor::<_, types::Atom, _>::new(url)
+        .with_client(client)
+        .fetch(&umls_config)
+        .await
+        .expect("The valid configuration should sent request to http server");
+
+    assert_eq!(page.size().get(), 25);
+    assert_eq!(page.number().get(), 1);
+    assert_eq!(page.count().map(|x| x.get()), Some(1));
+
+    let content = page.content();
+    let list = content.list();
+    assert!(!list.is_empty());
+    assert_eq!(list.len(), 2);
+
+    let first = list
+        .first()
+        .expect("The non empty ancestors list should return first atom response object");
+    assert_eq!(first.ui.as_str(), "A19720766");
+    assert_eq!(first.root_source.as_str(), "HL7V3.0");
+    assert!(!first.suppressible);
+    assert!(!first.obsolete);
+    assert_eq!(first.term_type.as_str(), "CSY");
+    assert_eq!(first.language.as_str(), "ENG");
+    assert_eq!(first.name.as_str(), "RouteOfAdministration");
+
+    let last = list
+        .last()
+        .expect("The list with length 2 should return the last or second atom response object.");
+    assert_eq!(last.ui.as_str(), "A8319021");
+    assert_eq!(last.root_source.as_str(), "SRC");
+    assert!(!last.suppressible);
+    assert!(!last.obsolete);
+    assert_eq!(last.term_type.as_str(), "RHT");
+    assert_eq!(last.language.as_str(), "ENG");
+    assert_eq!(last.name.as_str(), "HL7 Version 3.0");
+
+    mock.assert_async().await;
 }
 
 #[tokio::test]

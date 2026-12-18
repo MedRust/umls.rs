@@ -129,6 +129,7 @@ mod test {
             term_type: "PT".parse().unwrap(),
             language: "ENG".parse().unwrap(),
             name: "Benign paroxysmal positional vertigo".parse().unwrap(),
+            ancestors: None,
         };
         let payload = Payload::Atom(response);
         let json_value = serde_json::to_value(&payload)

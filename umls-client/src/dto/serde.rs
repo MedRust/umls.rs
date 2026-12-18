@@ -227,6 +227,55 @@ pub mod umls_string_url_to_children {
     }
 }
 
+/// Serializes and deserializes an optional [`Ancestor`](crate::ancestor::Ancestor) endpoint URL using the UMLS `"NONE"` sentinel.
+///
+/// During deserialization, `"NONE"` maps to [`Option::None`], and a valid URL string maps to
+/// `Some(Ancestor::new(url))`.
+///
+/// During serialization, [`Option::None`] is serialized as `"NONE"`, and `Some(ancestor)` is
+/// serialized as the underlying URL string.
+pub mod umls_url_string_to_ancestor {
+
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use umls_http::WithoutClient;
+
+    use crate::{ancestor::Ancestor, dto::concept::OptionalResource};
+
+    /// Serializes an optional [`Ancestor`] URL, writing `"NONE"` when absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a serializer error if writing the URL string or `"NONE"` sentinel fails.
+    pub fn serialize<S, M>(
+        value: &Option<Ancestor<WithoutClient, M, url::Url>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        let value = value.as_ref().map(|x| x.url_without_query_parameter());
+        let optional_resource = OptionalResource::from_url(value);
+        optional_resource.serialize(serializer)
+    }
+
+    /// Deserializes a UMLS resource URL string or `"NONE"` sentinel into an optional [`Ancestor`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a deserializer error if the input is not a string, is empty/whitespace-only, or is
+    /// neither `"NONE"` nor a valid URL.
+    pub fn deserialize<'de, D, M>(
+        deserializer: D,
+    ) -> Result<Option<Ancestor<WithoutClient, M, url::Url>>, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        OptionalResource::deserialize(deserializer)
+            .map(|x| x.url())
+            .map(|x| x.map(Ancestor::new))
+    }
+}
+
 #[cfg(test)]
 mod test {
 
