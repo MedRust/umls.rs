@@ -598,6 +598,73 @@ impl<'a> Children<'a, types::Source> {
     }
 }
 
+/// Represents children url validator.
+pub struct Ancestor<'a, T> {
+    config: &'a Config,
+    url: &'a Url,
+    _type: PhantomData<T>,
+}
+
+impl<'a, T> Ancestor<'a, T> {
+    /// Creates new [`Ancestor`] object.
+    pub fn new(config: &'a Config, url: &'a Url) -> Self {
+        Self {
+            config,
+            url,
+            _type: PhantomData,
+        }
+    }
+
+    /// Returns UMLS configuration.
+    pub fn config(&self) -> &'a Config {
+        self.config
+    }
+
+    /// Returns url.
+    pub fn url(&self) -> &'a Url {
+        self.url
+    }
+}
+
+impl<'a> Ancestor<'a, types::Atom> {
+    /// Validates atom ancestors url.
+    ///
+    /// The method validate against the base url.
+    ///
+    /// # Error
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::Aui`] - Invalid AUI format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::atom_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("ancestors")?
+            .finish()
+    }
+}
+
+impl<'a> Ancestor<'a, types::Source> {
+    /// Validates source-asserted concept ancestors url.
+    ///
+    /// The method validate against the base url.
+    ///
+    /// # Errors
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::source_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("ancestors")?
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
 

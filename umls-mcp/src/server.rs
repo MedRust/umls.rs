@@ -26,7 +26,7 @@ use umls_client::{
 };
 use umls_http::{WithoutClient, reqwest::Client};
 
-use crate::ancestors::Ancestor;
+use umls_client::ancestor::Ancestor;
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -1128,6 +1128,8 @@ success return serialized JSON object with following fields:
             return failure("Failed to fetch atom ancestors.");
         };
 
+        let response = response.into_body();
+
         success(&response)
     }
 
@@ -1245,6 +1247,8 @@ success return serialized JSON object with following fields:
         else {
             return failure("Failed to fetch source-asserted concept ancestors");
         };
+
+        let response = response.into_body();
 
         success(&response)
     }
@@ -1370,7 +1374,7 @@ mod tests {
                 .query_param("pageSize", "1");
             then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({"pageNumber": 1, "pageSize": 1, "pageCount": 2,
                 "result": [{"ui": "A1234567", "name": "Cough", "rootSource": "MSH",
-                    "termType": "MH", "language": "ENG", "obsolete": "false", "suppressible": "false"}]}));
+                    "termType": "MH", "language": "ENG", "obsolete": "false", "suppressible": "false", "ancestors": "NONE"}]}));
         }).await;
         let result = server(&format!("{}/rest", mock_server.base_url()))
             .get_concept_atoms(Parameters(AtomArgs {

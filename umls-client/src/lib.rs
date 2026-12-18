@@ -92,3 +92,5 @@ pub mod pagination;
 
 /// Encapsulates the UMLS children client.
 pub mod children;
+
+pub mod ancestor;
