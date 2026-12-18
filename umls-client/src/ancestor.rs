@@ -24,6 +24,34 @@ use umls_util::{Content, Page};
 #[cfg(feature = "reqwest")]
 use url::Url;
 
+/// Represents ancestor implementation errors.
+#[cfg(feature = "reqwest")]
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// Represents HTTP client error.
+    #[error("Client error: {0}")]
+    Client(#[source] umls_http::reqwest::Error),
+
+    /// Represents validation error.
+    #[error("Validation Error: {0}")]
+    Validation(#[source] crate::core::url::validator::Error),
+}
+
+#[cfg(feature = "reqwest")]
+impl From<crate::core::url::validator::Error> for Error {
+    fn from(value: crate::core::url::validator::Error) -> Self {
+        Self::Validation(value)
+    }
+}
+
+#[cfg(feature = "reqwest")]
+impl From<umls_http::reqwest::Error> for Error {
+    fn from(value: umls_http::reqwest::Error) -> Self {
+        Self::Client(value)
+    }
+}
+
 /// Represents UMLS ancestors client.
 #[derive(Debug, Clone)]
 pub struct Ancestor<C, T, V> {
@@ -79,7 +107,7 @@ impl Ancestor<Client, types::Atom, Url> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Page<Content<AtomResponse>>, Box<dyn std::error::Error>> {
+    ) -> Result<Page<Content<AtomResponse>>, Error> {
         umls_config
             .ancestor_url_validator::<types::Atom>(self.value())
             .validate()?;
@@ -101,7 +129,7 @@ impl Ancestor<Client, types::Atom, Aui> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Page<Content<AtomResponse>>, Box<dyn std::error::Error>> {
+    ) -> Result<Page<Content<AtomResponse>>, Error> {
         let url = umls_config
             .ancestor_url::<types::Atom, _>(self.value())
             .url();
@@ -119,7 +147,7 @@ impl Ancestor<Client, types::Atom, Batch<Aui>> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Response<Page<Content<AtomResponse>>, Self>, Box<dyn std::error::Error>> {
+    ) -> Result<Response<Page<Content<AtomResponse>>, Self>, Error> {
         let url = umls_config
             .ancestor_url::<types::Atom, _>(self.value())
             .url();
@@ -139,7 +167,7 @@ impl Ancestor<Client, types::Source, Url> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Page<Content<dto::ancestor::Payload>>, Box<dyn std::error::Error>> {
+    ) -> Result<Page<Content<dto::ancestor::Payload>>, Error> {
         umls_config
             .ancestor_url_validator::<types::Source>(self.value())
             .validate()?;
@@ -161,7 +189,7 @@ impl Ancestor<Client, types::Source, SourceConcept> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Page<Content<dto::ancestor::Payload>>, Box<dyn std::error::Error>> {
+    ) -> Result<Page<Content<dto::ancestor::Payload>>, Error> {
         let url = umls_config
             .ancestor_url::<types::Source, _>(self.value())
             .url();
@@ -179,8 +207,7 @@ impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
     pub async fn fetch(
         self,
         umls_config: &config::Config,
-    ) -> Result<Response<Page<Content<dto::ancestor::Payload>>, Self>, Box<dyn std::error::Error>>
-    {
+    ) -> Result<Response<Page<Content<dto::ancestor::Payload>>, Self>, Error> {
         let url = umls_config
             .ancestor_url::<types::Source, _>(self.value())
             .url();
