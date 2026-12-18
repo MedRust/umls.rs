@@ -646,6 +646,25 @@ impl<'a> Ancestor<'a, types::Atom> {
     }
 }
 
+impl<'a> Ancestor<'a, types::Source> {
+    /// Validates source-asserted concept ancestors url.
+    ///
+    /// The method validate against the base url.
+    ///
+    /// # Errors
+    /// - [`Error::MismatchScheme`] - When url and base url scheme mismatch.
+    /// - [`Error::MismatchHost`] - When url and base url host mismatch.
+    /// - [`Error::CannotBeABase`] - When url is cannot be a base.
+    /// - [`Error::InvalidPath`] - When url path mismatch.
+    /// - [`Error::Version`] - Invalid version format in url path.
+    /// - [`Error::MismatchPort`] - When url port (if any) is mismatch.
+    pub fn validate(&self) -> Result<(), Error> {
+        Validator::source_url_validator(self.config().base_url(), self.url())?
+            .static_text_check("ancestors")?
+            .finish()
+    }
+}
+
 #[cfg(test)]
 mod tests {
 

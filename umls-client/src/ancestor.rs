@@ -81,7 +81,7 @@ impl Ancestor<Client, types::Atom, Url> {
         umls_config: &config::Config,
     ) -> Result<Page<Content<AtomResponse>>, Box<dyn std::error::Error>> {
         umls_config
-            .ancestor_url_validator(self.value())
+            .ancestor_url_validator::<types::Atom>(self.value())
             .validate()?;
 
         let url = umls_config.authenticated_url(self.value);
@@ -134,6 +134,28 @@ impl Ancestor<Client, types::Atom, Batch<Aui>> {
 }
 
 #[cfg(feature = "reqwest")]
+impl Ancestor<Client, types::Source, Url> {
+    /// Fetches UMLS atom ancestors for given URL.
+    pub async fn fetch(
+        self,
+        umls_config: &config::Config,
+    ) -> Result<Page<Content<dto::ancestor::Payload>>, Box<dyn std::error::Error>> {
+        umls_config
+            .ancestor_url_validator::<types::Source>(self.value())
+            .validate()?;
+
+        let url = umls_config.authenticated_url(self.value);
+
+        let body = self
+            .client
+            .fetch_page_content::<_, dto::ancestor::Payload>(url)
+            .await?;
+
+        Ok(body)
+    }
+}
+
+#[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Source, SourceConcept> {
     /// Fetches UMLS source-asserted concept ancestors.
     pub async fn fetch(
@@ -143,14 +165,11 @@ impl Ancestor<Client, types::Source, SourceConcept> {
         let url = umls_config
             .ancestor_url::<types::Source, _>(self.value())
             .url();
-        let url = umls_config.authenticated_url(url);
 
-        let body = self
-            .client()
-            .fetch_page_content::<_, dto::ancestor::Payload>(url)
-            .await?;
-
-        Ok(body)
+        Ancestor::<_, types::Source, _>::new(url)
+            .with_client(self.client)
+            .fetch(umls_config)
+            .await
     }
 }
 
@@ -165,11 +184,10 @@ impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
         let url = umls_config
             .ancestor_url::<types::Source, _>(self.value())
             .url();
-        let url = umls_config.authenticated_url(url);
 
-        let body = self
-            .client()
-            .fetch_page_content::<_, dto::ancestor::Payload>(url)
+        let body = Ancestor::<_, types::Source, _>::new(url)
+            .with_client(self.client.clone())
+            .fetch(umls_config)
             .await?;
 
         Ok(Response::new(body, self))

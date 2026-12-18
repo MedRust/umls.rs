@@ -34,7 +34,7 @@ impl Payload {
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::{children::Children, relation::Relation, types};
+    use crate::{ancestor::Ancestor, children::Children, relation::Relation, types};
     use serde_json::json;
 
     #[test]
@@ -156,6 +156,10 @@ mod test {
                 .parse()
                 .unwrap();
         let children = Children::<_, types::Source, _>::new(url);
+
+        let url = "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors".parse().unwrap();
+        let ancestors = Ancestor::new(url);
+
         let response = SourceAtomCluster::new(
             "9468002".parse().unwrap(),
             "Closed fracture of carpal bone".parse().unwrap(),
@@ -166,6 +170,7 @@ mod test {
             0,
             Some(relation),
             Some(children),
+            Some(ancestors),
         );
         let payload = Payload::Source(response);
         let json_value = serde_json::to_value(&payload)

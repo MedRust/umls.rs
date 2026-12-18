@@ -1,6 +1,8 @@
 use crate::{
-    children,
-    dto::serde::{umls_string_url_to_children, umls_string_url_to_relation},
+    ancestor, children,
+    dto::serde::{
+        umls_string_url_to_children, umls_string_url_to_relation, umls_url_string_to_ancestor,
+    },
 };
 use serde::{Deserialize, Serialize};
 use umls_http::WithoutClient;
@@ -29,6 +31,9 @@ pub struct SourceAtomCluster {
 
     #[serde(with = "umls_string_url_to_children", default)]
     children: Option<children::Children<WithoutClient, types::Source, url::Url>>,
+
+    #[serde(with = "umls_url_string_to_ancestor")]
+    ancestors: Option<ancestor::Ancestor<WithoutClient, types::Source, url::Url>>,
 }
 
 impl SourceAtomCluster {
@@ -44,6 +49,7 @@ impl SourceAtomCluster {
         cv_member_count: u64,
         relations: Option<relation::Relation<WithoutClient, types::Source, url::Url>>,
         children: Option<children::Children<WithoutClient, types::Source, url::Url>>,
+        ancestors: Option<ancestor::Ancestor<WithoutClient, types::Source, url::Url>>,
     ) -> Self {
         Self {
             ui,
@@ -55,6 +61,7 @@ impl SourceAtomCluster {
             cv_member_count,
             relations,
             children,
+            ancestors,
         }
     }
 
@@ -102,6 +109,11 @@ impl SourceAtomCluster {
     pub fn children(&self) -> Option<&children::Children<WithoutClient, types::Source, url::Url>> {
         self.children.as_ref()
     }
+
+    /// Returns ancestors client.
+    pub fn ancestors(&self) -> Option<&ancestor::Ancestor<WithoutClient, types::Source, url::Url>> {
+        self.ancestors.as_ref()
+    }
 }
 
 /// A source-asserted concept identified by its source vocabulary and code.
@@ -134,7 +146,7 @@ mod test {
 
     use serde_json::json;
 
-    use crate::{children::Children, relation::Relation};
+    use crate::{ancestor::Ancestor, children::Children, relation::Relation};
 
     use super::*;
 
@@ -152,6 +164,9 @@ mod test {
                 .unwrap();
         let children = Children::<_, types::Source, _>::new(children_url);
 
+        let ancestors_url = "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors".parse().unwrap();
+        let ancestors = Ancestor::new(ancestors_url);
+
         let object = SourceAtomCluster::new(
             "9468002".try_into().unwrap(),
             "Closed fracture of carpal bone".try_into().unwrap(),
@@ -162,6 +177,7 @@ mod test {
             0,
             Some(relations),
             Some(children),
+            Some(ancestors),
         );
 
         let value = serde_json::to_value(object).unwrap();
@@ -180,6 +196,10 @@ mod test {
             value["children"],
             "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
         );
+        assert_eq!(
+            value["ancestors"],
+            "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors"
+        );
     }
 
     #[test]
@@ -194,6 +214,7 @@ mod test {
             0,
             None,
             None,
+            None,
         );
 
         let value = serde_json::to_value(object).unwrap();
@@ -206,6 +227,7 @@ mod test {
         assert_eq!(value["name"], "Closed fracture of carpal bone");
         assert_eq!(value["relations"], "NONE");
         assert_eq!(value["children"], "NONE");
+        assert_eq!(value["ancestors"], "NONE");
     }
 
     #[test]
@@ -219,6 +241,7 @@ mod test {
             "cVMemberCount": 0,
             "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
             "children": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children",
+            "ancestors": "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors",
             "name": "Closed fracture of carpal bone"
         });
 
@@ -242,6 +265,12 @@ mod test {
                 "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children"
             )
         );
+        assert_eq!(
+            object.ancestors().map(|x| x.value().as_str()),
+            Some(
+                "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors"
+            )
+        );
     }
 
     #[test]
@@ -255,6 +284,7 @@ mod test {
             "cVMemberCount": 0,
             "relations": "NONE",
             "children": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/children",
+            "ancestors": "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors",
             "name": "Closed fracture of carpal bone"
         });
 
@@ -285,6 +315,7 @@ mod test {
             "atomCount": 8,
             "cVMemberCount": 0,
             "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AB/source/SNOMEDCT_US/9468002/relations",
+            "ancestors": "https://uts-ws.nlm.nih.gov/rest/content/2016AA/source/SNOMEDCT_US/10934241000119100/ancestors",
             "children": "NONE",
             "name": "Closed fracture of carpal bone"
         });
