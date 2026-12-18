@@ -1,3 +1,9 @@
+//! A DTO object for ancestors. The source-asserted concept ancestors object can be of two class
+//! types:
+//! - Atom
+//! - SourceAtomCluster
+//!
+//! The [`Payload`] enumaration with use of `serde` crate's tag feature to map based on `classType`.
 use crate::dto::{atom::AtomResponse, source::SourceAtomCluster};
 
 /// Represents response body of the ancestors.

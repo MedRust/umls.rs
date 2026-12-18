@@ -104,6 +104,10 @@ impl<T> Ancestor<WithoutClient, T, url::Url> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Atom, Url> {
     /// Fetches atom ancestors for given [`Url`].
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
@@ -126,6 +130,13 @@ impl Ancestor<Client, types::Atom, Url> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Atom, Aui> {
     /// Fetches atom ancestors for given given [`Aui`].
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
+    ///
+    /// # Panics
+    /// When UMLS config base url is cannot be a base.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
@@ -144,6 +155,13 @@ impl Ancestor<Client, types::Atom, Aui> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Atom, Batch<Aui>> {
     /// Fetches UMLS atom ancestors for given batch atom.
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
+    ///
+    /// # Panics
+    /// When UMLS config base url is cannot be a base.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
@@ -164,6 +182,10 @@ impl Ancestor<Client, types::Atom, Batch<Aui>> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Source, Url> {
     /// Fetches UMLS atom ancestors for given URL.
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
@@ -186,6 +208,13 @@ impl Ancestor<Client, types::Source, Url> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Source, SourceConcept> {
     /// Fetches UMLS source-asserted concept ancestors.
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
+    ///
+    /// # Panics
+    /// When UMLS config base url is cannot be a base.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
@@ -204,6 +233,13 @@ impl Ancestor<Client, types::Source, SourceConcept> {
 #[cfg(feature = "reqwest")]
 impl Ancestor<Client, types::Source, Batch<SourceConcept>> {
     /// Fetches UMLS source-asserted concept ancestors.
+    ///
+    /// # Errors
+    /// - [`Error::Validation`]: URL validation failed.
+    /// - [`Error::Client`]: The failed client request.
+    ///
+    /// # Panics
+    /// When UMLS config base url is cannot be a base.
     pub async fn fetch(
         self,
         umls_config: &config::Config,
