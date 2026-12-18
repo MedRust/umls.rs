@@ -28,7 +28,7 @@ pub struct AtomResponse {
     /// The human-readable atom name.
     pub name: DisplayName,
     /// The respecitve ancestors client.
-    #[serde(with = "umls_url_string_to_ancestor")]
+    #[serde(with = "umls_url_string_to_ancestor", default)]
     pub ancestors: Option<Ancestor<WithoutClient, types::Atom, Url>>,
 }
 
