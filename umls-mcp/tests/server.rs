@@ -1,14 +1,18 @@
 //! Test mcp server tool
 
-use httpmock::MockServer;
+use httpmock::{Method::GET, MockServer};
 use rmcp::{handler::server::wrapper::Parameters, model::CallToolResult};
-use serde_json::Value;
+use serde_json::{Value, json};
 use umls_client::{
     config::Config,
     core::aui::Aui,
-    dto::{batch::Batch, source::SourceConcept},
+    dto::{atom::AtomResponse, batch::Batch, source::SourceConcept},
 };
-use umls_mcp::server::{SourceAssertedRelationArgs, UmlsServer, Wrapper};
+use umls_http::reqwest::Client;
+use umls_mcp::server::{
+    AtomArgs, AtomInfoArgs, AtomParentsArgs, ConceptArgs, ConceptRelationArgs, SearchArgs,
+    SourceAssertedParentArgs, SourceAssertedRelationArgs, UmlsServer, Wrapper,
+};
 
 fn body(result: CallToolResult) -> Value {
     assert!(!result.is_error.unwrap_or(false));
@@ -740,4 +744,371 @@ async fn fetch_source_asserted_concept_ancestors_using_batch() {
     assert_eq!(object["name"], "Disease");
 
     mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn search_preserves_prefix_and_returns_page_metadata() {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+            .mock_async(|when, then| {
+                when.method(GET)
+                    .path("/rest/search/current")
+                    .query_param("apiKey", "secret-test-key")
+                    .query_param("string", "cough")
+                    .query_param("pageNumber", "2")
+                    .query_param("pageSize", "1");
+                then.status(200)
+                    .header("CONTENT-TYPE", "application/json")
+                    .json_body(json!({"pageNumber": 2, "pageSize": 1,
+                "result": {"classType": "searchResults", "recCount": 3, "results": [{"ui": "C0010200", "name": "Cough",
+                "rootSource": "SNOMEDCT_US", "semanticTypes": ["Sign or Symptom"], "uri": "https://example.com/concept"}]}}));
+            })
+            .await;
+    let result = server(&format!("{}/rest", mock_server.base_url()))
+        .search_concepts(Parameters(SearchArgs {
+            query: "cough".into(),
+            page: Some(2),
+            page_size: Some(1),
+        }))
+        .await;
+    let value = body(result);
+    assert_eq!(value["results"][0]["cui"], "C0010200");
+    assert_eq!(value["page"], 2);
+    assert_eq!(value["page_count"], 3);
+    assert_eq!(value["has_next"], true);
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn invalid_inputs_do_not_reach_upstream() {
+    let server = server("http://127.0.0.1:1/rest");
+    for (page, page_size) in [(Some(0), None), (None, Some(0)), (None, Some(101))] {
+        let result = server
+            .search_concepts(Parameters(SearchArgs {
+                query: "cough".into(),
+                page,
+                page_size,
+            }))
+            .await;
+        assert_eq!(result.is_error, Some(true));
+    }
+    let result = server
+        .get_concept(Parameters(ConceptArgs {
+            cui: "invalid".into(),
+        }))
+        .await;
+    assert_eq!(result.is_error, Some(true));
+}
+
+#[tokio::test]
+async fn mcp_handshake_discovers_tools_and_routes_validation_errors() {
+    use rmcp::{ServiceExt, model::CallToolRequestParams};
+    let (client_io, server_io) = tokio::io::duplex(65536);
+    let task = tokio::spawn(async move {
+        server("http://127.0.0.1:1/rest")
+            .serve(server_io)
+            .await
+            .unwrap()
+    });
+    let client = ().serve(client_io).await.unwrap();
+    let server = task.await.unwrap();
+    let tools = client.list_all_tools().await.unwrap();
+    let names: Vec<_> = tools.iter().map(|tool| tool.name.as_ref()).collect();
+    for name in ["search_concepts", "get_concept", "get_concept_atoms"] {
+        assert!(names.contains(&name));
+    }
+    let response = client
+        .call_tool(
+            CallToolRequestParams::new("get_concept")
+                .with_arguments(json!({"cui": "invalid"}).as_object().unwrap().clone()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.is_error, Some(true));
+    client.cancel().await.unwrap();
+    server.cancel().await.unwrap();
+}
+
+#[tokio::test]
+async fn atoms_return_source_terms_and_page_count() {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server.mock_async(|when, then| {
+            when.method(GET).path("/rest/content/current/CUI/C0010200/atoms")
+                .header("ACCEPT", "application/json")
+                .query_param("pageSize", "1");
+            then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({"pageNumber": 1, "pageSize": 1, "pageCount": 2,
+                "result": [{"ui": "A1234567", "name": "Cough", "rootSource": "MSH",
+                    "termType": "MH", "language": "ENG", "obsolete": "false", "suppressible": "false", "ancestors": "NONE"}]}));
+        }).await;
+    let result = server(&format!("{}/rest", mock_server.base_url()))
+        .get_concept_atoms(Parameters(AtomArgs {
+            cui: "C0010200".into(),
+            page: None,
+            page_size: Some(1),
+        }))
+        .await;
+    let value = body(result);
+    assert_eq!(value["results"][0]["root_source"], "MSH");
+    assert_eq!(value["page_count"], 2);
+    assert_eq!(value["has_next"], true);
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn concept_details_use_configured_release() {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server.mock_async(|when, then| {
+            when.method(GET).header("ACCEPT", "application/json").path("/rest/content/2024AB/CUI/C0010200");
+            then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({"pageSize": 25, "pageNumber": 1, "pageCount": 1, "result": {
+                "classType": "Concept", "ui": "C0010200", "name": "Cough",
+                "suppressible": false, "status": "R", "dateAdded": "01-01-1990",
+                "majorRevisionDate": "01-01-2024", "semanticTypes": [{"name": "Sign or Symptom", "uri": "NONE"}],
+                "atomCount": 2, "attributeCount": 0, "cvMemberCount": 0, "relationCount": 1,
+                "atoms": format!("{}/content/current/CUI/C0155502/atoms", mock_server.base_url()), "definitions": "NONE", "relations": "NONE", "defaultPreferredAtom": format!("{}/content/current/CUI/C0155502/atoms/preferred", mock_server.base_url())
+            }}));
+        }).await;
+    let config = Config::builder("secret-test-key")
+        .try_version("2024AB")
+        .unwrap()
+        .base_url(format!("{}/rest", mock_server.base_url()).parse().unwrap())
+        .build()
+        .unwrap();
+    let server = UmlsServer::new(config, Client::default());
+    let value = body(
+        server
+            .get_concept(Parameters(ConceptArgs {
+                cui: "C0010200".into(),
+            }))
+            .await,
+    );
+    assert_eq!(value["name"], "Cough");
+    assert_eq!(value["semantic_types"][0], "Sign or Symptom");
+    assert_eq!(value["version"], "2024AB");
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn upstream_errors_do_not_expose_credentials() {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+        .mock_async(|when, then| {
+            when.method(GET).path("/rest/content/current/CUI/C0010200");
+            then.status(401).body("secret-test-key");
+        })
+        .await;
+    let result = server(&format!("{}/rest", mock_server.base_url()))
+        .get_concept(Parameters(ConceptArgs {
+            cui: "C0010200".into(),
+        }))
+        .await;
+    assert_eq!(result.is_error, Some(true));
+    assert!(
+        !serde_json::to_string(&result)
+            .unwrap()
+            .contains("secret-test-key")
+    );
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn returns_atom_information() {
+    let mock_server = MockServer::start_async().await;
+
+    let mock = mock_server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/content/current/AUI/A8345234")
+                    .header("ACCEPT", "application/json")
+                .query_param_exists("apiKey");
+            then.status(200)
+                    .header("CONTENT-TYPE", "application/json")
+            .json_body(json!({
+                "pageSize": 25,
+                "pageNumber": 1,
+                "pageCount": 1,
+                "result": {
+                    "classType": "Atom",
+                    "ui": "A8345234",
+                    "sourceDescriptor": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/ICD9CM/386.11",
+                    "sourceConcept": "NONE",
+                    "concept": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/CUI/C0155502",
+                    "suppressible": "false",
+                    "obsolete": "false",
+                    "rootSource": "ICD9CM",
+                    "termType": "PT",
+                    "code": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/ICD9CM/386.11",
+                    "language": "ENG",
+                    "name": "Benign paroxysmal positional vertigo",
+                    "ancestors": "NONE",
+                    "descendants": "NONE",
+                    "attributes": "NONE",
+                    "relations": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A8345234/relations",
+                    "children": "NONE",
+                    "parents": "NONE"
+                }
+            }));
+        })
+        .await;
+
+    let result = server(&mock_server.base_url())
+        .get_atom_info(Parameters(AtomInfoArgs {
+            aui: "A8345234".into(),
+        }))
+        .await;
+
+    assert!(!result.is_error.unwrap_or(false));
+    let response =
+        serde_json::from_str::<AtomResponse>(&result.content[0].as_text().unwrap().text).unwrap();
+
+    assert_eq!(response.ui.as_str(), "A8345234");
+    assert_eq!(
+        response.name.as_str(),
+        "Benign paroxysmal positional vertigo"
+    );
+    assert_eq!(response.language.as_str(), "ENG");
+    assert_eq!(response.term_type.as_str(), "PT");
+    assert_eq!(response.root_source.as_str(), "ICD9CM");
+    assert!(!response.suppressible);
+    assert!(!response.obsolete);
+
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn return_concept_relations() -> Result<(), Box<dyn std::error::Error>> {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+            .mock_async(|when, then| {
+                when.method(GET)
+                    .path("/content/current/CUI/C0010200/relations")
+                    .header("ACCEPT", "application/json")
+                    .query_param_exists("apiKey")
+                    .query_param("pageNumber", "1")
+                    .query_param("pageSize", "25");
+                then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({
+                    "pageSize": 25,
+                    "pageNumber": 1,
+                    "pageCount": 74,
+                    "result": [
+                        {
+                            "ui": "R117544592",
+                            "suppressible": false,
+                            "sourceUi": "NONE",
+                            "obsolete": false,
+                            "sourceOriginated": false,
+                            "rootSource": "MEDCIN",
+                            "groupId": "NONE",
+                            "attributeCount": 0,
+                            "classType": "AtomClusterRelation",
+                            "relatedFromId": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/MEDCIN/247",
+                            "relatedFromIdName": "cough",
+                            "relationLabel": "PAR",
+                            "additionalRelationLabel": "inverse_isa",
+                            "relatedId": "https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/MEDCIN/1512",
+                            "relatedIdName": "cough causes awakening from sleep"
+                        },
+                    ]
+                }));
+            })
+            .await;
+
+    let result = server(&mock_server.base_url())
+        .get_concept_relations(Parameters(ConceptRelationArgs {
+            cui: "C0010200".into(),
+            relation_labels: Vec::new(),
+            additional_relation_labels: Vec::new(),
+            include_obsolete: false,
+            include_suppressible: false,
+            source_vocabularies: Vec::new(),
+            page_number: Some(1),
+            page_size: Some(25),
+        }))
+        .await;
+
+    assert!(!result.is_error.unwrap_or(false));
+    let text = result.content[0].as_text().unwrap().text.clone();
+    println!("{}", text.as_str());
+    _ = serde_json::to_value(text)?;
+
+    mock.assert_async().await;
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn return_atom_parents() -> Result<(), Box<dyn std::error::Error>> {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+            .mock_async(|when, then| {
+                when.method(GET)
+                    .path("/content/current/AUI/A10134087/parents")
+                    .header("ACCEPT", "application/json")
+                    .query_param_exists("apiKey");
+
+                then.status(200).header("CONTENT-TYPE", "application/json").json_body(json!({"pageSize":25,"pageNumber":1,"result":[{"classType":"Atom","ui":"A19720766","sourceDescriptor":"NONE","sourceConcept":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/HL7V3.0/2.16.840.1.113883.5.112","concept":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/CUI/C0013153","suppressible":"false","obsolete":"false","rootSource":"HL7V3.0","termType":"CSY","code":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/HL7V3.0-V-HL7V3.0/RouteOfAdministration","language":"ENG","name":"RouteOfAdministration","ancestors":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/ancestors","descendants":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/descendants","attributes":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/attributes","relations":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/relations","children":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/children","parents":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/AUI/A19720766/parents"}],"pageCount":1}));
+            })
+            .await;
+
+    let base_url = mock_server.base_url();
+
+    let result = server(&base_url)
+        .get_atom_parents(Parameters(AtomParentsArgs {
+            aui: "A10134087".to_string(),
+            page_number: Some(1),
+            page_size: Some(25),
+        }))
+        .await;
+
+    assert!(!result.is_error.unwrap_or(false));
+    let text = result.content[0].as_text().unwrap().text.clone();
+    println!("{}", text.as_str());
+    _ = serde_json::from_str::<Vec<AtomResponse>>(&text).unwrap();
+
+    mock.assert_async().await;
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn return_source_asserted_atom_concepts() -> Result<(), Box<dyn std::error::Error>> {
+    let mock_server = MockServer::start_async().await;
+    let mock = mock_server
+            .mock_async(|when, then| {
+                when.method(GET)
+                    .path("/content/current/source/SNOMEDCT_US/9468002/parents")
+                    .query_param_exists("apiKey")
+                    .query_param("pageSize", "1")
+                    .query_param("pageNumber", "1");
+
+                then.status(200)
+                    .header("CONTENT-TYPE", "application/json")
+                    .json_body(json!({"pageSize":1,"pageNumber":1,"result":[{"classType":"SourceAtomCluster","ui":"82065001","suppressible":false,"obsolete":false,"rootSource":"SNOMEDCT_US","atomCount":7,"cVMemberCount":0,"attributes":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/attributes","atoms":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/atoms","ancestors":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/ancestors","parents":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/parents","children":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/children","descendants":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/descendants","relations":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/relations","definitions":"NONE","concepts":"https://uts-ws.nlm.nih.gov/rest/search/2026AA?string=82065001&sabs=SNOMEDCT_US&searchType=exact&inputType=sourceUi","defaultPreferredAtom":"https://uts-ws.nlm.nih.gov/rest/content/2026AA/source/SNOMEDCT_US/82065001/atoms/preferred","name":"Fracture of carpal bone"}],"pageCount":2}));
+            })
+            .await;
+
+    let result = server(&mock_server.base_url())
+        .get_source_asserted_concept_parents(Parameters(SourceAssertedParentArgs {
+            source_vocabulary: "SNOMEDCT_US".into(),
+            code: "9468002".into(),
+            page_number: Some(1),
+            page_size: Some(1),
+        }))
+        .await;
+
+    let body = body(result);
+
+    assert!(body.is_array());
+    let array = body.as_array().unwrap();
+    let first = array.first().unwrap();
+    assert!(first.is_object());
+    assert_eq!(first["ui"], "82065001");
+    assert_eq!(first["name"], "Fracture of carpal bone");
+    assert!(!first["suppressible"].as_bool().unwrap());
+    assert!(!first["obsolete"].as_bool().unwrap());
+    assert_eq!(first["rootSource"], "SNOMEDCT_US");
+    assert_eq!(first["atomCount"].as_u64().unwrap(), 7);
+    assert_eq!(first["cVMemberCount"].as_u64().unwrap(), 0);
+
+    mock.assert_async().await;
+    Ok(())
 }
